@@ -111,9 +111,9 @@ Analyze existing MRs/PRs from your terminal.
 
 Before running remotely, ensure you have:
 
-1. **Platform Access Token**: GitLab Personal Access Token or GitHub Token
+1. **Platform Access Token**: GitLab Personal Access Token, GitHub Token or Forgejo Token
 2. **AI API Key**: API key for your chosen AI provider (Gemini, Anthropic, or local Ollama)
-3. **Project Access**: Read access to the GitLab project or GitHub repository
+3. **Project Access**: Read access to the GitLab project, GitHub repository or Forgejo repository
 
 ### Remote Usage Examples
 
@@ -125,6 +125,12 @@ AI_API_KEY=your_key ai-code-review group/project 123
 
 # GitHub PR analysis
 AI_API_KEY=your_key ai-code-review --platform-provider github owner/repo 456
+
+# Forgejo PR analysis (Fedora forge)
+AI_API_KEY=your_key ai-code-review --platform forgejo owner/repo 456
+
+# Forgejo PR analysis (other instance)
+AI_API_KEY=your_key ai-code-review --platform forgejo --forgejo-url https://codeberg.org/api/v1 owner/repo 456
 
 # With custom settings
 ai-code-review group/project 123 \
@@ -144,6 +150,9 @@ AI_API_KEY=your_key ai-code-review group/project 123 --post
 
 # GitHub PR - post review
 AI_API_KEY=your_key ai-code-review --platform-provider github owner/repo 456 --post
+
+# Forgejo PR - post review
+AI_API_KEY=your_key ai-code-review --platform-provider forgejo owner/repo 456 --post
 ```
 
 ## 🤖 CI Integration
@@ -199,9 +208,37 @@ jobs:
           ai-code-review --pr-number ${{ github.event.pull_request.number }} --post
 ```
 
+### Forgejo Actions (Using GitLab Container)
+
+Add this workflow to `.forgejo/workflows/ai-review.yml`:
+
+```yaml
+name: AI Code Review
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  ai-review:
+    runs-on: codeberg-tiny  # adjust for non-codeberg instances
+    continue-on-error: true  # Don't block PRs if review fails
+    # ⚠️ IMPORTANT: Add write permissions for PR comments
+    permissions:
+      contents: read
+      pull-requests: write
+    container:
+      image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+    steps:
+      - name: Run AI Review
+        env:
+          AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          ai-code-review --pr-number ${{ github.event.pull_request.number }} --post
+```
+
 **Setup Requirements:**
 
-**Note:** The platform (GitLab/GitHub) is **automatically detected** from CI/CD environment variables. No need to specify `--platform-provider` in workflows!
+**Note:** The platform (GitLab/GitHub/Forgejo) is **automatically detected** from CI/CD environment variables. No need to specify `--platform-provider` in workflows!
 
 1. **Create Platform Access Token:**
 
@@ -213,6 +250,9 @@ jobs:
 **For GitHub:**
 - You don't need to create the token, every workflow creates a new one.
 - The GitHub token (`GITHUB_TOKEN`) will be automatically available with `${{ secrets.GITHUB_TOKEN }}`.
+
+**For Forgejo:**
+- There is no need to create a token manually - Forgejo Actions takes care of it
 
 1. **Configure CI/CD Variables:**
 
@@ -226,6 +266,11 @@ jobs:
 - In your repository: **Settings → Secrets and Variables → Actions**
 - Add `GITHUB_TOKEN` (automatically available, no need to set manually)
 - Add `GEMINI_API_KEY` as **Repository Secret**
+- Get your Gemini key from: <https://makersuite.google.com/app/apikey>
+
+**For Forgejo Actions:**
+- In your repository: **Settings → Actions → Secrets**
+- Add `GEMINI_API_KEY`
 - Get your Gemini key from: <https://makersuite.google.com/app/apikey>
 
 ### Build Your Own Container
@@ -472,7 +517,7 @@ export AI_API_KEY=your_gemini_api_key
 
 See the [complete example file](../.ai_review/config.yml.example) for all available options including:
 
-- Platform settings (GitLab/GitHub/Local URLs and options)
+- Platform settings (GitLab/GitHub/Forgejo/Local URLs and options)
 - AI provider settings (models, parameters, timeouts)
 - Processing limits (max files, max characters, big diff handling)
 - File filtering (exclude patterns for noise reduction)

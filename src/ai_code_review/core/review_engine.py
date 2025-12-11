@@ -64,6 +64,10 @@ class ReviewEngine:
             from ai_code_review.core.github_client import GitHubClient
 
             return GitHubClient(config)
+        elif config.platform_provider == PlatformProvider.FORGEJO:
+            from ai_code_review.core.forgejo_client import ForgejoClient
+
+            return ForgejoClient(config)
         elif config.platform_provider == PlatformProvider.LOCAL:
             from ai_code_review.core.local_git_client import LocalGitClient
 

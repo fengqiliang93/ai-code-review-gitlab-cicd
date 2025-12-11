@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import string
 from enum import Enum
 from pathlib import Path
 from typing import Any
@@ -50,6 +51,7 @@ _DEFAULT_EXCLUDE_PATTERNS = [
 class PlatformProvider(str, Enum):
     """Supported code hosting platforms."""
 
+    FORGEJO = "forgejo"
     GITLAB = "gitlab"
     GITHUB = "github"
     LOCAL = "local"
@@ -150,6 +152,7 @@ class SkipReviewConfig(BaseModel):
             "greenkeeper[bot]",
             "snyk-bot",
             "auto-gitlab-bot",
+            "forgejo-actions",
         ],
         description="Known bot author patterns for automatic skipping",
     )
@@ -230,6 +233,14 @@ class Config(BaseSettings):
         default=None,
         description="Code hosting platform to use",
         validate_default=True,
+    )
+
+    # Forgejo configuration
+    forgejo_token: SecretStr | None = Field(
+        default=None, description="Forgejo Personal Access Token"
+    )
+    forgejo_url: str = Field(
+        default="https://codeberg.org/api/v1", description="Forgejo API URL"
     )
 
     # GitLab configuration
@@ -364,18 +375,22 @@ class Config(BaseSettings):
     # CI/CD automatic variables (platform-agnostic)
     repository_path: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("GITHUB_REPOSITORY", "CI_PROJECT_PATH"),
-        description="Repository path (CI_PROJECT_PATH for GitLab, GITHUB_REPOSITORY for GitHub)",
+        validation_alias=AliasChoices(
+            "GITHUB_REPOSITORY", "FORGEJO_REPOSITORY", "CI_PROJECT_PATH"
+        ),
+        description="Repository path (CI_PROJECT_PATH for GitLab, GITHUB_REPOSITORY for GitHub, FORGEJO_REPOSITORY for Forgejo)",
     )
     pull_request_number: int | None = Field(
         default=None,
         validation_alias=AliasChoices("CI_MERGE_REQUEST_IID"),
-        description="Pull/merge request number (CI_MERGE_REQUEST_IID for GitLab, derived from GitHub event)",
+        description="Pull/merge request number (CI_MERGE_REQUEST_IID for GitLab, derived from GitHub or Forgejo event)",
     )
     server_url: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("GITHUB_API_URL", "CI_SERVER_URL"),
-        description="Platform server URL (CI_SERVER_URL for GitLab, GITHUB_API_URL for GitHub)",
+        validation_alias=AliasChoices(
+            "GITHUB_API_URL", "FORGEJO_API_URL", "CI_SERVER_URL"
+        ),
+        description="Platform server URL (CI_SERVER_URL for GitLab, GITHUB_API_URL for GitHub, FORGEJO_API_URL for Forgejo)",
     )
 
     # Legacy GitLab CI/CD variables (for backward compatibility)
@@ -421,7 +436,7 @@ class Config(BaseSettings):
         default=False, description="Perform health check on all components and exit"
     )
     post: bool = Field(
-        default=False, description="Post review as MR comment to GitLab/GitHub"
+        default=False, description="Post review as MR comment to GitLab/GitHub/Forgejo"
     )
 
     # Output options
@@ -468,7 +483,7 @@ class Config(BaseSettings):
         description="Configuration for automatic review skipping",
     )
 
-    @field_validator("gitlab_url", "github_url", "ollama_base_url")
+    @field_validator("gitlab_url", "github_url", "forgejo_url", "ollama_base_url")
     @classmethod
     def validate_url(cls, v: str) -> str:
         """Validate URL format."""
@@ -705,11 +720,21 @@ class Config(BaseSettings):
             if os.getenv("GITLAB_CI") == "true" and os.getenv("CI_PROJECT_PATH"):
                 return PlatformProvider.GITLAB
 
+            # Forgejo Actions detection (require both FORGEJO_ACTIONS and data availability)
+            # must come before GitHub because Forgejo also sets GitHub variables for
+            # compatibility
+            if os.getenv("FORGEJO_ACTIONS") == "true" and os.getenv(
+                "FORGEJO_REPOSITORY"
+            ):
+                return PlatformProvider.FORGEJO
+
             # GitHub Actions detection (require both GITHUB_ACTIONS and data availability)
             if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GITHUB_REPOSITORY"):
                 return PlatformProvider.GITHUB
 
             # Fallback: detect by data availability only (safer for edge cases)
+            if os.getenv("FORGEJO_REPOSITORY"):
+                return PlatformProvider.FORGEJO
             if os.getenv("GITHUB_REPOSITORY"):
                 return PlatformProvider.GITHUB
             if os.getenv("CI_PROJECT_PATH"):
@@ -778,8 +803,12 @@ class Config(BaseSettings):
             "with scopes: repo, read:org. "
             "Set it as GITHUB_TOKEN environment variable or in .env file."
         )
+        pp = info.data.get("platform_provider")
+        if pp == PlatformProvider.FORGEJO:
+            # bail as Forgejo sets its own token as GITHUB_TOKEN for
+            # compatibility; we will validate it as FORGEJO_TOKEN
+            return token
         if token is None:
-            pp = info.data.get("platform_provider")
             # can rely on this being set because platform_provider is
             # defined before all tokens
             if pp == PlatformProvider.GITHUB:
@@ -807,6 +836,47 @@ class Config(BaseSettings):
                     "ghs_ (server), or ghr_ (refresh). "
                     "Get a valid token at: https://github.com/settings/tokens"
                 )
+
+        return SecretStr(token_value)
+
+    @field_validator("forgejo_token")
+    @classmethod
+    def validate_forgejo_token(
+        cls, token: SecretStr | None, info: ValidationInfo
+    ) -> SecretStr | None:
+        """Validate Forgejo token format and provide helpful error message."""
+        required = (
+            "Forgejo token is required and cannot be empty. "
+            "Get one at: https://codeberg.org/user/settings/applications "
+            "with scopes: issue, read:repository, read:organization. "
+            "Set it as FORGEJO_TOKEN environment variable or in .env file."
+        )
+        if token is None:
+            pp = info.data.get("platform_provider")
+            # can rely on this being set because platform_provider is
+            # defined before all tokens
+            if pp == PlatformProvider.FORGEJO:
+                raise ValueError(required)
+            return None
+
+        if not (token_value := token.get_secret_value().strip()):
+            raise ValueError(required)
+
+        # Allow test tokens (common patterns used in testing)
+        test_patterns = ("test", "mock", "fake", "dummy", "example")
+        if any(pattern in token_value.lower() for pattern in test_patterns):
+            return SecretStr(token_value)
+
+        # Validate format for real Forgejo tokens
+        # They are 40-character long hex strings
+        if len(token_value) != 40 or any(
+            char not in string.hexdigits for char in token_value
+        ):
+            raise ValueError(
+                "Forgejo token format appears invalid. "
+                "Forgejo API tokens are 40-character hexadecimal strings."
+                "Get a valid token at: https://codeberg.org/user/settings/applications"
+            )
 
         return SecretStr(token_value)
 
@@ -942,6 +1012,8 @@ class Config(BaseSettings):
         # Return platform-specific default
         if self.platform_provider == PlatformProvider.GITHUB:
             return self.github_url
+        elif self.platform_provider == PlatformProvider.FORGEJO:
+            return self.forgejo_url
         else:
             return self.gitlab_url
 
@@ -955,6 +1027,10 @@ class Config(BaseSettings):
             if not self.github_token:
                 raise ValueError("GitHub token is required for GitHub platform")
             return self.github_token.get_secret_value()
+        elif self.platform_provider == PlatformProvider.FORGEJO:
+            if not self.forgejo_token:
+                raise ValueError("Forgejo token is required for Forgejo platform")
+            return self.forgejo_token.get_secret_value()
         else:
             raise ValueError(f"Unsupported platform: {self.platform_provider}")
 

@@ -126,7 +126,7 @@ src/ai_code_review/
 - Defines common interface: `get_pull_request_data()`, `post_review()`
 - File filtering and content limit logic
 - Platform-agnostic data model conversion
-- **Implementations:** `GitLabClient`, `GitHubClient`, `LocalGitClient`
+- **Implementations:** `GitLabClient`, `GitHubClient`, `ForgejoClient`, `LocalGitClient`
 
 #### 📡 `core/gitlab_client.py` - GitLab Remote Client
 
@@ -143,6 +143,14 @@ src/ai_code_review/
 - Posts review comments to GitHub
 - Handles GitHub API authentication with tokens
 - **Modify when:** Adding GitHub-specific features or API fixes
+
+#### `core/forgejo_client.py` - Forgejo Remote Client
+
+- Implements remote Forgejo PR analysis via API
+- Fetches PR diffs, metadata, and commit information
+- Posts review comments to Forgejo
+- Handles Forgejo API authentication with tokens
+- **Modify when:** Adding Forgejo-specific features or API fixes
 
 #### 🔍 `core/local_git_client.py` - Local Git Client
 
@@ -200,7 +208,7 @@ All dependencies with exact versions are defined in `pyproject.toml`. Key depend
 **Core Runtime:**
 - **CLI**: Click for command-line interface
 - **HTTP**: httpx for sync/async HTTP (GitLab/GitHub APIs, remote files)
-- **Platform APIs**: python-gitlab, PyGithub for VCS integration
+- **Platform APIs**: python-gitlab, PyGithub, pyforgejo for VCS integration
 - **Git**: GitPython for local repository operations
 
 **AI/LLM:**
@@ -271,6 +279,7 @@ def create_review_chain(llm: BaseChatModel, config: Config) -> Runnable:
         return legacy_prompt | llm | StrOutputParser()
 ```
 
+<<<<<<< HEAD
 **3. Template Rendering** (`utils/templates.py`, `utils/review_templates/*.j2`):
 
 ```python

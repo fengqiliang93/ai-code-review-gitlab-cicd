@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 # Security constants
-SENSITIVE_FIELDS = frozenset({"gitlab_token", "github_token", "ai_api_key"})
+SENSITIVE_FIELDS = frozenset(
+    {"gitlab_token", "github_token", "forgejo_token", "ai_api_key"}
+)
 """Set of field names that contain sensitive data (tokens, API keys).
 
 These fields should be redacted in error messages and logs to prevent

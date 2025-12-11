@@ -95,6 +95,13 @@ def _resolve_project_params(params: dict[str, Any], config: Config) -> tuple[str
                     "In GitLab CI/CD, set CI_PROJECT_PATH and CI_MERGE_REQUEST_IID environment variables.",
                     err=True,
                 )
+            elif platform_name == "forgejo":
+                click.echo(
+                    "❌ Error: PROJECT_ID and PR_NUMBER are required for Forgejo.\n"
+                    "Provide them as arguments or use --project-id and --pr-number options.\n"
+                    "In Forgejo Actions, set FORGEJO_REPOSITORY and derive PR number from event.",
+                    err=True,
+                )
             else:
                 click.echo(
                     "❌ Error: PROJECT_ID and PR_NUMBER are required for GitHub.\n"
@@ -221,17 +228,22 @@ def _setup_logging(config: Config) -> None:
     help="GitHub API URL (default: https://api.github.com)",
 )
 @click.option(
+    "--forgejo-url",
+    default=None,
+    help="Forgejo API URL (default: https://codeberg.org/api/v1)",
+)
+@click.option(
     "--project-id",
     "project_id_option",
     default=None,
-    help="Project identifier (GitLab: group/project, GitHub: owner/repo)",
+    help="Project identifier (GitLab: group/project, GitHub/Forgejo: owner/repo)",
 )
 @click.option(
     "--pr-number",
     "pr_number_option",
     type=int,
     default=None,
-    help="Pull/merge request number (GitLab: MR IID, GitHub: PR number)",
+    help="Pull/merge request number (GitLab: MR IID, GitHub/Forgejo: PR number)",
 )
 # Legacy options for backward compatibility
 @click.option(
@@ -295,7 +307,7 @@ def _setup_logging(config: Config) -> None:
 @click.option(
     "--post",
     is_flag=True,
-    help="Post review as MR comment to GitLab/GitHub",
+    help="Post review as MR comment to GitLab/GitHub/Forgejo",
 )
 @click.option(
     "--dry-run",
@@ -402,7 +414,7 @@ def _setup_logging(config: Config) -> None:
 @click.version_option(version="0.1.0", prog_name="ai-code-review")
 def main(**kwargs: Any) -> None:
     """
-    AI-powered code review tool for GitLab Merge Requests and GitHub Pull Requests.
+    AI-powered code review tool for GitLab Merge Requests and GitHub/Forgejo Pull Requests.
 
     Analyzes PR/MR diffs using AI models and generates structured feedback.
 
@@ -416,13 +428,20 @@ def main(**kwargs: Any) -> None:
         # GitLab (default platform)
         ai-code-review group/project 123
         ai-code-review --project-id group/project --pr-number 123 --post
+        # CI/CD mode (uses CI environment variables)
+        ai-code-review --post
         \b
         # GitHub
         ai-code-review --platform github owner/repo 456 --post
         ai-code-review --platform github --project-id owner/repo --pr-number 456
+        # CI/CD mode (PR number from environment)
+        ai-code-review --platform github --pr-number ${{ github.event.pull_request.number }} --post
         \b
-        # CI/CD mode (uses CI environment variables)
-        ai-code-review --post
+        # Forgejo
+        ai-code-review --platform forgejo owner/repo 456 --post
+        ai-code-review --platform forgejo --project-id owner/repo --pr-number 456
+        # CI/CD mode (PR number from environment)
+        ai-code-review --platform forgejo --pr-number ${{ forgejo.event.pull_request.number }} --post
         \b
         # Local review (analyze local changes)
         ai-code-review --local
@@ -640,7 +659,11 @@ async def _run_review(
     click.echo(f"  Model: {config.ai_model}")
 
     if config.is_ci_mode():
-        ci_system = "GitLab CI" if platform_name == "gitlab" else "GitHub Actions"
+        ci_system = {
+            "gitlab": "GitLab CI",
+            "github": "GitHub Actions",
+            "forgejo": "Forgejo Actions",
+        }.get(platform_name, "[unknown system]")
         click.echo(f"  🔄 CI/CD MODE - Using {ci_system} environment variables")
 
     if config.dry_run:

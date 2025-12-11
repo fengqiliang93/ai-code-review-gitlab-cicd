@@ -69,6 +69,31 @@ jobs:
         run: ai-code-review --pr-number ${{ github.event.pull_request.number }} --post
 ```
 
+### Forgejo Actions
+
+Add to `.forgejo/workflows/ai-review.yml`:
+```yaml
+name: AI Code Review
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+jobs:
+  ai-review:
+    runs-on: codeberg-tiny  # adjust for non-codeberg instances
+    continue-on-error: true
+    permissions:
+      contents: read
+      pull-requests: write
+    container:
+      image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+    steps:
+      - name: Run AI Review
+        env:
+          AI_API_KEY: ${{ secrets.GEMINI_API_KEY }}  # set in Forgejo Actions secrets
+        run: ai-code-review --pr-number ${{ github.event.pull_request.number }} --post
+```
+
 ## ⚙️ Secondary Use Cases
 
 ### Local Usage (Container)
@@ -139,6 +164,9 @@ export GITLAB_TOKEN=glpat_xxxxxxxxxxxxxxxxxxxx
 
 # For GitHub remote reviews
 export GITHUB_TOKEN=ghp_xxxxxxxxxxxxxxxxxxxx
+
+# For Forgejo remote reviews
+export FORGEJO_TOKEN=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 # Local reviews don't need platform tokens! 🎉
 ```
@@ -355,6 +383,9 @@ ai-generate-context . --provider ollama
 - 🔍 Critical review of code and documentation
 - 💬 Iterative feedback and solution refinement
 - ✅ Final validation of concepts and approaches
+
+**Crotchety old human (Adam Williamson)**:
+- 👴🏻 Adapted GitHub client and tests for Forgejo using 100% artisanal human brainpower
 
 **Collaboration philosophy**: AI tools served as a highly capable technical assistant, while all design decisions, educational objectives, and project directions were defined and validated by the human.
 </details>

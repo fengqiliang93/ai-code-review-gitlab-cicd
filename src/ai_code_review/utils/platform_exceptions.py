@@ -44,6 +44,18 @@ class GitHubAPIError(PlatformAPIError):
         super().__init__(message, platform="github", response_code=response_code)
 
 
+class ForgejoAPIError(PlatformAPIError):
+    """Forgejo API error."""
+
+    def __init__(
+        self,
+        message: str,
+        response_code: int | None = None,
+    ) -> None:
+        """Initialize Forgejo API error."""
+        super().__init__(message, platform="forgejo", response_code=response_code)
+
+
 class GitLocalError(PlatformAPIError):
     """Local git operations error."""
 

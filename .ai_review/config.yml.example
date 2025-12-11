@@ -11,17 +11,19 @@
 # Platform Configuration
 #==============================================================================
 
-# Platform provider: gitlab, github, or local
+# Platform provider: gitlab, github, forgejo, or local
 # Auto-detected in CI/CD environments, set manually for local use
 platform_provider: gitlab
 
 # Platform URLs (for self-hosted instances)
 gitlab_url: https://gitlab.com
 github_url: https://api.github.com
+forgejo_url: https://codeberg.org/api/v1
 
 # Platform tokens (⚠️ NOT RECOMMENDED: use environment variables instead for security)
 # gitlab_token: glpat_xxxxxxxxxxxxxxxxxxxx
 # github_token: ghp_xxxxxxxxxxxxxxxxxxxx
+# forgejo_token: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
 #==============================================================================
 # AI Provider Configuration

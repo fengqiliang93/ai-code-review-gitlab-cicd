@@ -11,7 +11,7 @@ packages = ["src/ai_code_review", "src/context_generator"]
 [project]
 name = "ai-code-review-cli"
 version = "2.1.0"
-description = "AI-powered code review tool with local Git, remote MR/PR analysis, and CI integration (GitLab or GitHub)"
+description = "AI-powered code review tool with local Git, remote MR/PR analysis, and CI integration (GitLab, GitHub or Forgejo)"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
@@ -67,6 +67,7 @@ dependencies = [
     "defusedxml>=0.7.1",
     "unidiff>=0.7.0",
     "jinja2>=3.1.0,<4.0.0",
+    "pyforgejo>=2.0.0",
 ]
 
 [project.scripts]
@@ -179,6 +180,7 @@ dev = [
     "pytest>=9.0.0",
     "pytest-asyncio>=1.1.0",
     "pytest-cov>=6.2.1",
+    "pytest-httpx>=0.33.0",
     "pytest-mock>=3.14.1",
     "ruff>=0.14.0",
     "twine>=6.2.0",
