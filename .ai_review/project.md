@@ -17,7 +17,8 @@
 ### Key Dependencies (for Context7 & API Understanding)
 - **langchain>=0.2.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, and prompt management across multiple AI providers (Gemini, Anthropic, Ollama).
 - **click>=8.1.0** - Command-Line Interface framework. Defines CLI structure with `@click.command()` and `@click.option()` decorators.
-- **httpx>=0.28.1** - Primary HTTP client library for both synchronous and asynchronous requests. Used for health checks, remote file fetching, SSL certificate downloads, and streaming diff downloads.
+- **httpx>=0.28.1** - Primary HTTP client library for both synchronous and asynchronous requests. Used for health checks, remote file fetching, SSL certificate downloads, and complete diff downloads.
+- **unidiff>=0.7.0** - Unified diff parser for robust diff parsing. Handles binary file detection via content patterns and supports various diff format variations.
 - **python-gitlab>=4.0.0** & **pygithub>=2.1.0** - Platform-specific API libraries for GitLab and GitHub integration. Handle authentication, MR/PR data fetching, and comment posting.
 - **pydantic>=2.11.0** - Data validation and settings management. Used for configuration models, API data structures, and type enforcement throughout the application.
 - **structlog>=23.2.0** - Structured logging framework. Provides consistent, context-rich logging with proper sensitive data handling.
@@ -85,11 +86,10 @@ tests/
 - **`src/ai_code_review/models/platform.py`** - Platform data models including `PullRequestData`, `Review`, `ReviewComment`. Extended in v1.15.0 for comment synthesis support.
 - **`src/ai_code_review/providers/base.py`** - Base provider interface. All AI providers must implement this. Includes adaptive context window methods.
 - **Platform Clients**:
-  - `src/ai_code_review/core/gitlab_client.py` - GitLab API integration via `python-gitlab`. Includes complete diff fetching via HTTP `.diff` endpoints with streaming parser and pre-filtering.
-  - `src/ai_code_review/core/github_client.py` - GitHub API integration via `PyGithub`. Includes complete diff fetching with GitHub.com vs Enterprise URL handling.
-  - `src/ai_code_review/core/local_git_client.py` - Direct Git diff analysis without platform APIs. Enhanced with pre-filtering for binary and excluded files.
+  - `src/ai_code_review/core/gitlab_client.py` - GitLab API integration via `python-gitlab`. Includes complete diff fetching via HTTP `.diff` endpoints using `unidiff` library.
+  - `src/ai_code_review/core/github_client.py` - GitHub API integration via `PyGithub`. Includes complete diff fetching with GitHub.com vs Enterprise support using `unidiff` library.
+  - `src/ai_code_review/core/local_git_client.py` - Direct Git diff analysis without platform APIs. Filters excluded patterns before reading diff content.
   All implement `PlatformClientInterface` and support comment/review fetching (v1.15.0+)
-- **`src/ai_code_review/utils/diff_parser.py`** - Streaming diff parser with intelligent pre-filtering. `FilteringStreamingDiffParser` processes diffs in chunks, filters binary files and excluded patterns before parsing content, and tracks statistics.
 
 ### Development Conventions
 - **Naming:** Classes use `PascalCase` (e.g., `ReviewEngine`, `ContextResult`). Functions, methods, and variables use `snake_case` (e.g., `_resolve_project_params`). Internal helper functions are prefixed with a single underscore (`_get_enum_value`). Constants are `UPPER_SNAKE_CASE` (e.g., `AUTO_BIG_DIFFS_THRESHOLD_CHARS`).
@@ -158,15 +158,13 @@ tests/
 
 ### Secondary Review Areas
 
-- **[Complete Diff Fetching System]** - Streaming HTTP diff download with pre-filtering:
-  - Review URL building in `_build_diff_url()` - must handle GitHub.com vs Enterprise correctly
-  - Check `_fetch_and_parse_diff_with_prefiltering()` - streaming with httpx.AsyncClient, 16KB chunks
-  - Verify pre-filtering happens BEFORE parsing (binary detection, exclude patterns)
-  - Ensure automatic fallback to API methods if HTTP fetch fails
-  - Review `FilteringStreamingDiffParser` usage - proper chunk handling and finalization
-  - Check statistics logging - bytes processed/skipped, filter ratio, MB metrics
-  - Verify early stopping when `max_files` limit is reached during streaming
-  - SSL context handling for self-hosted instances (GitLab)
+- **[Complete Diff Fetching System]** - HTTP diff download with `unidiff` parsing:
+  - Uses `pull_request.diff_url` / `merge_request.web_url + ".diff"` directly
+  - Parsing via `unidiff.PatchSet(response.text)` - handles binary detection via content
+  - Applies user exclude patterns after parsing
+  - Automatic fallback to API methods if HTTP fetch fails
+  - Fast timeout (30s default) suitable for typical diff sizes (<200KB)
+  - SSL context handling for self-hosted GitLab instances
 
 - **[Review Synthesis Logic]** - Two-phase review system (v1.15.0+):
   - Phase 1 fetches and synthesizes previous comments with fast model
@@ -247,21 +245,19 @@ tests/
 **Rationale**:
 - **Single dependency**: `httpx` provides both synchronous (`httpx.get()`) and asynchronous (`httpx.AsyncClient()`) APIs
 - **Simplicity**: Intuitive API for both simple and complex HTTP operations
-- **Streaming support**: Full async streaming with `client.stream()` and `response.aiter_bytes()`
 - **SSL context support**: Accepts `ssl.SSLContext` objects via `verify` parameter
-- **Used throughout**: Health checks, context loading, diff streaming
+- **Used throughout**: Health checks, context loading, diff downloads
 
 **Capabilities**:
 - ✅ Synchronous requests: `httpx.get()`, `httpx.post()`
 - ✅ Async requests: `httpx.AsyncClient().get()`
-- ✅ Streaming: `async with client.stream('GET', url) as response:`
 - ✅ SSL contexts: `AsyncClient(verify=ssl_context)`
 - ✅ Timeouts: `AsyncClient(timeout=httpx.Timeout(seconds))`
 
 **Example locations**:
 - `src/ai_code_review/providers/ollama.py`: Health checks using `httpx.get()` and `httpx.AsyncClient()`
-- `src/ai_code_review/core/github_client.py`: Streaming diff downloads with `httpx.AsyncClient`
-- `src/ai_code_review/core/gitlab_client.py`: Streaming diff downloads with SSL context support
+- `src/ai_code_review/core/github_client.py`: Complete diff downloads with `httpx.AsyncClient`
+- `src/ai_code_review/core/gitlab_client.py`: Complete diff downloads with SSL context support
 
 **Legacy Exception**:
 - `src/ai_code_review/utils/ssl_utils.py`: SSL certificate downloads using `aiohttp` (legacy code, not migrated due to specific error handling dependencies)
@@ -342,14 +338,13 @@ Priority: `team_context_file > project_context_file > commit_history`
 
 ## Recent Major Features (since v1.12.0)
 
-### v1.17.0 - Complete Diff Fetching System
+### v1.18.0 - Complete Diff Fetching System  
 - HTTP `.diff` endpoint fetching for GitLab and GitHub (all files included)
-- Streaming diff parser with 16KB chunk processing (`FilteringStreamingDiffParser`)
-- Intelligent pre-filtering: skip binary files and excluded patterns before parsing
+- Robust parsing using `unidiff` library with content-based binary detection
 - Automatic transparent fallback to platform API if HTTP method fails
-- Enhanced local Git client with pre-filtering for binary and excluded files
-- Configurable download timeout (`diff_download_timeout`, default: 120s)
-- Detailed statistics logging (MB processed/skipped, filter ratio)
+- Simplified implementation: uses native diff URLs from PR/MR objects
+- Fast timeout (30s default) suitable for typical diff sizes
+- Pattern-based file filtering after parsing
 
 ### v1.15.0 - Review Context & Gemini 3
 - Intelligent review context with comment synthesis (two-phase system)

@@ -18,7 +18,6 @@ from ai_code_review.models.platform import (
     PullRequestDiff,
     PullRequestInfo,
 )
-from ai_code_review.utils.diff_parser import BINARY_EXTENSIONS
 from ai_code_review.utils.platform_exceptions import GitLocalError
 
 logger = structlog.get_logger(__name__)
@@ -213,18 +212,26 @@ class LocalGitClient(BasePlatformClient):
             # Don't fail the entire operation if this check fails
             logger.debug("Could not check target branch status", error=str(e))
 
-    def _get_diff_content(self, diff_item: Any) -> str:
+    def _get_diff_content(self, diff_item: Any) -> str | None:
         """Get diff content as unified diff string with proper headers.
 
         GitPython's diff_item.diff property returns the patch content (from @@ onwards).
         We need to construct a complete unified diff format for the AI to understand.
+
+        Note: GitPython automatically detects binary files and returns None for their
+        diff content. No extension-based filtering is needed - GitPython's detection
+        is more reliable as it checks actual file content, not just extensions.
+
+        Returns:
+            str: Formatted diff content for text files
+            None: For binary files (to distinguish from empty diffs)
         """
         # Get the actual diff content (patch from @@ onwards)
         diff_bytes = diff_item.diff
 
-        # Handle None case explicitly (e.g., binary files, empty diffs)
+        # GitPython returns None for binary files - return None to distinguish from empty
         if diff_bytes is None:
-            return ""
+            return None
 
         # Convert bytes to string if necessary
         if isinstance(diff_bytes, bytes):
@@ -287,24 +294,10 @@ class LocalGitClient(BasePlatformClient):
         except Exception:
             return "local-user"
 
-    def _is_binary_file(self, file_path: str) -> bool:
-        """Check if file is binary based on extension.
-
-        Args:
-            file_path: Path of the file to check
-
-        Returns:
-            True if file appears to be binary
-        """
-        file_path_lower = file_path.lower()
-        # BINARY_EXTENSIONS is already a tuple for efficient checking
-        return file_path_lower.endswith(BINARY_EXTENSIONS)
-
     async def _get_local_diffs(self, base_commit: str) -> list[PullRequestDiff]:
-        """Get diffs between base commit and current HEAD with pre-filtering.
+        """Get diffs between base commit and current HEAD.
 
-        Pre-filters binary files and excluded patterns before reading diff
-        content from disk, improving efficiency.
+        Filters excluded file patterns before reading diff content.
 
         Args:
             base_commit: Base commit SHA to compare against
@@ -314,7 +307,6 @@ class LocalGitClient(BasePlatformClient):
         """
         diffs: list[PullRequestDiff] = []
         excluded_files: list[str] = []
-        excluded_chars = 0
         binary_files: list[str] = []
 
         try:
@@ -333,12 +325,7 @@ class LocalGitClient(BasePlatformClient):
                 if not file_path:
                     continue
 
-                # PRE-FILTER: Skip binary files before reading content
-                if self._is_binary_file(file_path):
-                    binary_files.append(file_path)
-                    continue
-
-                # PRE-FILTER: Skip excluded patterns before reading content
+                # Skip excluded patterns before reading content
                 if self._should_exclude_file(file_path):
                     excluded_files.append(file_path)
                     continue
@@ -348,15 +335,15 @@ class LocalGitClient(BasePlatformClient):
                     self._get_diff_content, diff_item
                 )
 
-                # Skip files without diffs
+                # None = binary file (GitPython detected binary content)
+                if diff_content is None:
+                    binary_files.append(file_path)
+                    continue
+
+                # Empty string = file with no actual changes
                 if not diff_content or diff_content.strip() == "":
                     skipped_no_diff.append(file_path)
                     continue
-
-                # Track excluded chars for statistics
-                excluded_chars += (
-                    len(diff_content) if file_path in excluded_files else 0
-                )
 
                 # Create diff object
                 diff = PullRequestDiff(
@@ -378,7 +365,6 @@ class LocalGitClient(BasePlatformClient):
                 logger.info(
                     "Files excluded from local review",
                     excluded_files=len(excluded_files),
-                    excluded_chars=excluded_chars,
                     included_files=len(diffs),
                     examples=excluded_files[:3],
                 )
@@ -387,7 +373,7 @@ class LocalGitClient(BasePlatformClient):
                 logger.info(
                     "Binary files skipped",
                     binary_files=len(binary_files),
-                    reason="Binary files detected by extension",
+                    reason="GitPython detected binary content",
                     examples=binary_files[:3],
                 )
 

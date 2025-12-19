@@ -388,31 +388,23 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 - ✅ **Complete Coverage**: Fetch all files from PRs/MRs, including large files that platform APIs omit
 - ✅ **HTTP Diff Endpoint**: Primary method using `.diff` URL endpoints for complete file lists
 - ✅ **Automatic Fallback**: Transparent fallback to platform API if HTTP method fails
-- ✅ **Streaming Parser**: Process diffs in 16KB chunks without loading entire content into memory
-- ✅ **Pre-filtering**: Skip binary files and excluded patterns before parsing content
+- ✅ **Robust Parsing**: Uses `unidiff` library for reliable diff parsing with content-based binary detection
 
-**Advanced Features:**
-- ✅ **Binary Detection**: Identify and skip 50+ binary file extensions (images, archives, binaries)
-- ✅ **Intelligent Pre-filtering**: Filter excluded patterns during download, not after
-- ✅ **Early Stopping**: Stop processing when `max_files` limit is reached
-- ✅ **Statistics Logging**: Detailed metrics on filtered files, bytes processed/skipped, and processing time
-- ✅ **Platform-Specific URL Building**: Correct URL construction for GitHub.com, GitHub Enterprise, GitLab.com, and self-hosted GitLab
+**Features:**
+- ✅ **Binary Detection**: Automatically detects binary files from diff content (e.g., "Binary files differ")
+- ✅ **Pattern Filtering**: Respects user-defined exclude patterns after parsing
+- ✅ **File Limit**: Stops processing when `max_files` limit is reached
+- ✅ **Platform Support**: GitHub.com, GitHub Enterprise, GitLab.com, and self-hosted GitLab
 
-**Performance Optimizations:**
-- ✅ **Streaming Download**: 16KB chunks for memory efficiency
-- ✅ **Skip Before Parse**: Pre-filter excludes files without parsing their content
-- ✅ **Configurable Timeout**: Adjustable download timeout for large repositories (default: 120s)
-- ✅ **Filter Ratio Tracking**: Monitor efficiency of pre-filtering (MB skipped vs processed)
-
-**Compatibility:**
-- ✅ **GitLab**: Both web-style and API-style diff URLs with SSL support
-- ✅ **GitHub**: Correct handling of GitHub.com vs GitHub Enterprise instances
-- ✅ **Local Git**: Enhanced with binary and excluded pattern pre-filtering
+**Implementation:**
+- ✅ **Simple Parsing**: Single-pass parsing with `unidiff.PatchSet(response.text)`
+- ✅ **Direct URLs**: Uses native PR/MR diff_url attributes when available
+- ✅ **Fast Timeout**: 30-second default timeout (typical diffs <200KB download in <1s)
 - ✅ **Transparent Operation**: No user configuration required, works automatically
 
 **Configuration Options:**
-- ✅ **Timeout Adjustment**: `diff_download_timeout` for slow networks or large repos (default: 120s)
-- ✅ **Uses Existing Patterns**: Respects `exclude_patterns` configuration
+- ✅ **Timeout Adjustment**: `diff_download_timeout` setting (default: 10s)
+- ✅ **Pattern Exclusions**: Respects `exclude_patterns` configuration
 - ✅ **No Feature Flags**: Always attempts HTTP method first with transparent fallback
 
 ## 🔧 Non-Functional Requirements
@@ -1091,7 +1083,7 @@ ai-code-review --owner "$GITHUB_REPOSITORY_OWNER" --repo "$GITHUB_REPOSITORY_NAM
 - ✅ **Multi-Language Support**: Support for 6+ programming languages with framework detection
 - ✅ **Enhanced Reviews**: Context-aware reviews with project-specific insights
 - ✅ **Smart Skip Review**: Automatic detection and skipping of draft/WIP reviews
-- ✅ **Complete Diff Fetching**: All files included in reviews, with streaming and pre-filtering optimizations
+- ✅ **Complete Diff Fetching**: All files included in reviews using robust unidiff parsing
 
 ### Quality
 

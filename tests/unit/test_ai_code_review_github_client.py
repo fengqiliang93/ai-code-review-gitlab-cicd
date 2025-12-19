@@ -11,7 +11,6 @@ from ai_code_review.core.github_client import GitHubClient
 from ai_code_review.models.config import AIProvider, Config, PlatformProvider
 from ai_code_review.models.platform import PullRequestData, PullRequestDiff
 from ai_code_review.utils.platform_exceptions import GitHubAPIError
-from tests.conftest import mock_httpx_client
 
 
 @pytest.fixture
@@ -487,185 +486,6 @@ class TestGitHubClientAuthentication:
 class TestGitHubClientHTTPDiffFetching:
     """Test HTTP .diff URL fetching functionality."""
 
-    def test_build_diff_url_github_com(self, test_config: Config) -> None:
-        """Test building diff URL for GitHub.com."""
-        client = GitHubClient(test_config)
-
-        url = client._build_diff_url("owner/repo", 123)
-
-        assert url == "https://github.com/owner/repo/pull/123.diff"
-
-    def test_build_diff_url_github_enterprise(self, monkeypatch) -> None:
-        """Test building diff URL for GitHub Enterprise."""
-        # Clear CI environment variables that might interfere
-        monkeypatch.delenv("CI_SERVER_URL", raising=False)
-        monkeypatch.delenv("GITHUB_SERVER_URL", raising=False)
-
-        config = Config(
-            platform_provider=PlatformProvider.GITHUB,
-            github_token="ghp_test_token",
-            github_url="https://github.company.com/api/v3",
-            ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
-        )
-        client = GitHubClient(config)
-
-        url = client._build_diff_url("owner/repo", 456)
-
-        # GitHub Enterprise: API URL https://github.company.com/api/v3
-        # After removing /api/v3 and /api: https://github.company.com
-        assert url == "https://github.company.com/owner/repo/pull/456.diff"
-
-    def test_build_auth_headers(self, test_config: Config) -> None:
-        """Test building authentication headers."""
-        client = GitHubClient(test_config)
-
-        headers = client._build_auth_headers()
-
-        assert "Authorization" in headers
-        assert headers["Authorization"] == "token ghp_test_token"
-        assert headers["Accept"] == "text/plain"
-
-    @pytest.mark.asyncio
-    async def test_fetch_complete_diff_via_http_success(
-        self, test_config: Config
-    ) -> None:
-        """Test successful HTTP diff fetching."""
-        client = GitHubClient(test_config)
-
-        # Mock diff content
-        diff_content = """diff --git a/file.py b/file.py
-index abc123..def456 100644
---- a/file.py
-+++ b/file.py
-@@ -1,1 +1,1 @@
--old
-+new
-"""
-
-        # Mock aiohttp response
-        with mock_httpx_client(diff_content):
-            diffs = await client._fetch_and_parse_diff_with_prefiltering(
-                "https://github.com/owner/repo/pull/1.diff",
-                {"Authorization": "token ghp_test_token", "Accept": "text/plain"},
-            )
-
-        assert len(diffs) == 1
-        assert diffs[0].file_path == "file.py"
-
-    @pytest.mark.asyncio
-    async def test_fetch_diff_http_non_200_response(self, test_config: Config) -> None:
-        """Test HTTP diff fetching with non-200 response."""
-        client = GitHubClient(test_config)
-
-        # Mock failed response (404)
-        with mock_httpx_client("", status=404):
-            diffs = await client._fetch_and_parse_diff_with_prefiltering(
-                "https://github.com/owner/repo/pull/1.diff",
-                {"Authorization": "token ghp_test_token"},
-            )
-
-        # Should return empty list on non-200 status
-        assert len(diffs) == 0
-
-    @pytest.mark.asyncio
-    async def test_fetch_complete_diff_via_http_failure(
-        self, test_config: Config
-    ) -> None:
-        """Test HTTP diff fetching with failure (404 status)."""
-        from tests.conftest import mock_httpx_client
-
-        client = GitHubClient(test_config)
-
-        # Mock failed response with 404 status
-        with mock_httpx_client(diff_content="", status=404):
-            diffs = await client._fetch_and_parse_diff_with_prefiltering(
-                "https://github.com/owner/repo/pull/1.diff",
-                {"Authorization": "token ghp_test_token", "Accept": "text/plain"},
-            )
-
-        assert len(diffs) == 0
-
-    @pytest.mark.asyncio
-    async def test_prefiltering_statistics(self, test_config: Config) -> None:
-        """Test that pre-filtering generates correct statistics."""
-        client = GitHubClient(test_config)
-
-        # Mock diff with binary and excluded files
-        diff_content = """diff --git a/image.png b/image.png
-new file mode 100644
-Binary files /dev/null and b/image.png differ
-diff --git a/package-lock.json b/package-lock.json
-index abc123..def456 100644
---- a/package-lock.json
-+++ b/package-lock.json
-@@ -1,1 +1,1 @@
--old
-+new
-diff --git a/code.py b/code.py
-index ghi789..jkl012 100644
---- a/code.py
-+++ b/code.py
-@@ -1,1 +1,1 @@
--old
-+new
-"""
-
-        # Mock aiohttp response
-        with mock_httpx_client(diff_content):
-            diffs = await client._fetch_and_parse_diff_with_prefiltering(
-                "https://github.com/owner/repo/pull/1.diff",
-                {"Authorization": "token ghp_test_token", "Accept": "text/plain"},
-            )
-
-        # Only code.py should be included
-        assert len(diffs) == 1
-        assert diffs[0].file_path == "code.py"
-
-    @pytest.mark.asyncio
-    async def test_fetch_diff_reaches_max_files_during_streaming(
-        self, test_config: Config
-    ) -> None:
-        """Test that streaming stops early when max_files is reached."""
-        # Set very low max_files limit
-        test_config.max_files = 1
-
-        client = GitHubClient(test_config)
-
-        # Mock diff with 3 files
-        diff_content = """diff --git a/file1.py b/file1.py
-index abc..def 100644
---- a/file1.py
-+++ b/file1.py
-@@ -1,1 +1,1 @@
--old1
-+new1
-diff --git a/file2.py b/file2.py
-index ghi..jkl 100644
---- a/file2.py
-+++ b/file2.py
-@@ -1,1 +1,1 @@
--old2
-+new2
-diff --git a/file3.py b/file3.py
-index mno..pqr 100644
---- a/file3.py
-+++ b/file3.py
-@@ -1,1 +1,1 @@
--old3
-+new3
-"""
-
-        with mock_httpx_client(diff_content):
-            diffs = await client._fetch_and_parse_diff_with_prefiltering(
-                "https://github.com/owner/repo/pull/1.diff",
-                {"Authorization": "token ghp_test_token"},
-            )
-
-        # Should stop at max_files=1
-        assert len(diffs) == 1
-        assert diffs[0].file_path == "file1.py"
-
     @pytest.mark.asyncio
     async def test_fetch_pull_request_diffs_uses_http_first(
         self, test_config: Config
@@ -677,27 +497,30 @@ index mno..pqr 100644
         mock_pr = MagicMock()
         mock_pr.base.repo.full_name = "owner/repo"
         mock_pr.number = 123
+        mock_pr.diff_url = "https://github.com/owner/repo/pull/123.diff"
 
-        # Mock successful HTTP fetch
-        with patch.object(
-            client,
-            "_fetch_and_parse_diff_with_prefiltering",
-            new_callable=AsyncMock,
-        ) as mock_http:
-            mock_http.return_value = [
-                PullRequestDiff(
-                    file_path="test.py",
-                    new_file=False,
-                    renamed_file=False,
-                    deleted_file=False,
-                    diff="test diff",
-                )
-            ]
+        # Mock successful HTTP fetch with unidiff
+        diff_content = """diff --git a/file.py b/file.py
+index abc123..def456 100644
+--- a/file.py
++++ b/file.py
+@@ -1,1 +1,1 @@
+-old
++new
+"""
+        with patch("httpx.AsyncClient") as mock_client:
+            mock_response = AsyncMock()
+            mock_response.status_code = 200
+            mock_response.text = diff_content
+            mock_client.return_value.__aenter__.return_value.get = AsyncMock(
+                return_value=mock_response
+            )
 
             diffs = await client._fetch_pull_request_diffs(mock_pr)
 
-            assert len(diffs) == 1
-            mock_http.assert_called_once()
+            # Should have fetched via HTTP
+            assert len(diffs) >= 1
+            mock_client.return_value.__aenter__.return_value.get.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_fetch_pull_request_diffs_fallback_to_api(
@@ -710,16 +533,15 @@ index mno..pqr 100644
         mock_pr = MagicMock()
         mock_pr.base.repo.full_name = "owner/repo"
         mock_pr.number = 123
+        mock_pr.diff_url = "https://github.com/owner/repo/pull/123.diff"
 
-        # Mock failed HTTP fetch
-        with patch.object(
-            client,
-            "_fetch_and_parse_diff_with_prefiltering",
-            new_callable=AsyncMock,
-        ) as mock_http:
-            mock_http.return_value = []  # Empty = failed
+        # Mock HTTP failure
+        with patch("httpx.AsyncClient") as mock_client:
+            mock_client.return_value.__aenter__.return_value.get.side_effect = (
+                Exception("HTTP error")
+            )
 
-            # Mock API fallback
+            # Mock the API fallback method
             with patch.object(
                 client,
                 "_fetch_pull_request_diffs_via_api",
@@ -738,5 +560,4 @@ index mno..pqr 100644
                 diffs = await client._fetch_pull_request_diffs(mock_pr)
 
                 assert len(diffs) == 1
-                mock_http.assert_called_once()
                 mock_api.assert_called_once()

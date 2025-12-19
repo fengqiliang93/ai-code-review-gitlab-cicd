@@ -1558,12 +1558,12 @@ When reviewing changes from GitLab or GitHub, the tool downloads the complete di
 
 ```bash
 # Environment variable
-export AI_CODE_REVIEW_DIFF_DOWNLOAD_TIMEOUT=180  # 3 minutes (default: 120)
+export AI_CODE_REVIEW_DIFF_DOWNLOAD_TIMEOUT=60  # 1 minute (default: 30)
 ```
 
 ```yaml
 # In .ai-code-review.yaml
-diff_download_timeout: 180  # seconds
+diff_download_timeout: 30  # seconds
 ```
 
 **When you might need this:**
@@ -1571,7 +1571,7 @@ diff_download_timeout: 180  # seconds
 - Slow network connections
 - Self-hosted instances with rate limiting
 
-**Default timeout (120 seconds) is sufficient for most cases.**
+**Default timeout (30 seconds) is sufficient for most cases.**
 
 **Local Git Client:**
 The local Git client also benefits from pre-filtering improvements:

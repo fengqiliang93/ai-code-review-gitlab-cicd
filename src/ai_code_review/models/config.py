@@ -468,7 +468,7 @@ class Config(BaseSettings):
 
     # Complete diff fetching timeout (advanced option)
     diff_download_timeout: int = Field(
-        default=120,
+        default=30,
         description="Timeout for downloading complete diffs via HTTP (seconds)",
     )
 
