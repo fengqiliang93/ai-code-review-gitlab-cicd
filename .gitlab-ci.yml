@@ -46,7 +46,7 @@ workflow:
   stage: static-analysis
   image: quay.io/automotive-toolchain/python3-uv:latest
   before_script:
-    - uv sync --dev
+    - uv sync --all-extras
 
 
 # Static Analisys
