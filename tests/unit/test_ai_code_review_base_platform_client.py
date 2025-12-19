@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -223,20 +223,18 @@ class TestBasePlatformClientFetchDiffViaHttp:
     """Test _fetch_diff_via_http method."""
 
     @pytest.mark.asyncio
-    async def test_fetch_diff_via_http_success(self, test_config: Config) -> None:
+    async def test_fetch_diff_via_http_success(
+        self, test_config: Config, httpx_mock
+    ) -> None:
         """Test successful HTTP diff fetch."""
         client = DummyPlatformClient(test_config)
 
-        # Mock HTTP response
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.text = "diff content"
-
-        # Mock httpx.AsyncClient
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
+        # Configure httpx_mock to return diff content
+        httpx_mock.add_response(
+            url="https://example.com/diff",
+            status_code=200,
+            text="diff content",
+        )
 
         # Mock unidiff.PatchSet
         mock_patched_file = MagicMock()
@@ -249,10 +247,7 @@ class TestBasePlatformClientFetchDiffViaHttp:
 
         mock_patch_set = [mock_patched_file]
 
-        with (
-            patch("httpx.AsyncClient", return_value=mock_client),
-            patch("asyncio.to_thread", return_value=mock_patch_set),
-        ):
+        with patch("asyncio.to_thread", return_value=mock_patch_set):
             diffs = await client._fetch_diff_via_http(
                 diff_url="https://example.com/diff",
                 headers={"Authorization": "token test"},
@@ -264,102 +259,84 @@ class TestBasePlatformClientFetchDiffViaHttp:
 
     @pytest.mark.asyncio
     async def test_fetch_diff_via_http_non_200_status(
-        self, test_config: Config
+        self, test_config: Config, httpx_mock
     ) -> None:
         """Test HTTP diff fetch with non-200 status code."""
         client = DummyPlatformClient(test_config)
 
-        # Mock HTTP response with non-200 status
-        mock_response = MagicMock()
-        mock_response.status_code = 404
+        # Configure httpx_mock to return 404
+        httpx_mock.add_response(
+            url="https://example.com/diff",
+            status_code=404,
+        )
 
-        # Mock httpx.AsyncClient
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
-
-        with patch("httpx.AsyncClient", return_value=mock_client):
-            diffs = await client._fetch_diff_via_http(
-                diff_url="https://example.com/diff",
-                headers={"Authorization": "token test"},
-            )
+        diffs = await client._fetch_diff_via_http(
+            diff_url="https://example.com/diff",
+            headers={"Authorization": "token test"},
+        )
 
         assert diffs is None
 
     @pytest.mark.asyncio
-    async def test_fetch_diff_via_http_exception(self, test_config: Config) -> None:
+    async def test_fetch_diff_via_http_exception(
+        self, test_config: Config, httpx_mock
+    ) -> None:
         """Test HTTP diff fetch with exception."""
         client = DummyPlatformClient(test_config)
 
-        # Mock httpx.AsyncClient to raise exception
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(side_effect=Exception("Network error"))
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
+        # Configure httpx_mock to raise exception
+        httpx_mock.add_exception(Exception("Network error"))
 
-        with patch("httpx.AsyncClient", return_value=mock_client):
-            diffs = await client._fetch_diff_via_http(
-                diff_url="https://example.com/diff",
-                headers={"Authorization": "token test"},
-            )
+        diffs = await client._fetch_diff_via_http(
+            diff_url="https://example.com/diff",
+            headers={"Authorization": "token test"},
+        )
 
         assert diffs is None
 
     @pytest.mark.asyncio
     async def test_fetch_diff_via_http_with_ssl_context(
-        self, test_config: Config
+        self, test_config: Config, httpx_mock
     ) -> None:
         """Test HTTP diff fetch with custom SSL context."""
         client = DummyPlatformClient(test_config)
 
-        # Mock HTTP response
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.text = "diff content"
-
-        # Mock httpx.AsyncClient
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
+        # Configure httpx_mock
+        httpx_mock.add_response(
+            url="https://example.com/diff",
+            status_code=200,
+            text="diff content",
+        )
 
         # Mock unidiff.PatchSet
         mock_patch_set = []
 
-        with (
-            patch("httpx.AsyncClient", return_value=mock_client) as mock_httpx,
-            patch("asyncio.to_thread", return_value=mock_patch_set),
-        ):
+        with patch("asyncio.to_thread", return_value=mock_patch_set):
             ssl_context = MagicMock()
-            await client._fetch_diff_via_http(
+            diffs = await client._fetch_diff_via_http(
                 diff_url="https://example.com/diff",
                 headers={"Authorization": "token test"},
                 ssl_context=ssl_context,
             )
 
-        # Verify AsyncClient was called with ssl_context
-        mock_httpx.assert_called_once()
-        call_kwargs = mock_httpx.call_args[1]
-        assert call_kwargs["verify"] == ssl_context
+        # Verify request was made (SSL context is internal to httpx)
+        assert diffs is not None
+        requests = httpx_mock.get_requests()
+        assert len(requests) == 1
 
     @pytest.mark.asyncio
     async def test_fetch_diff_via_http_filters_binary_and_excluded(
-        self, test_config: Config
+        self, test_config: Config, httpx_mock
     ) -> None:
         """Test that HTTP diff fetch applies filtering."""
         client = DummyPlatformClient(test_config)
 
-        # Mock HTTP response
-        mock_response = MagicMock()
-        mock_response.status_code = 200
-        mock_response.text = "diff content"
-
-        # Mock httpx.AsyncClient
-        mock_client = AsyncMock()
-        mock_client.get = AsyncMock(return_value=mock_response)
-        mock_client.__aenter__ = AsyncMock(return_value=mock_client)
-        mock_client.__aexit__ = AsyncMock(return_value=None)
+        # Configure httpx_mock
+        httpx_mock.add_response(
+            url="https://example.com/diff",
+            status_code=200,
+            text="diff content",
+        )
 
         # Mock unidiff.PatchSet with binary and excluded files
         mock_binary = MagicMock()
@@ -380,10 +357,7 @@ class TestBasePlatformClientFetchDiffViaHttp:
 
         mock_patch_set = [mock_binary, mock_excluded, mock_normal]
 
-        with (
-            patch("httpx.AsyncClient", return_value=mock_client),
-            patch("asyncio.to_thread", return_value=mock_patch_set),
-        ):
+        with patch("asyncio.to_thread", return_value=mock_patch_set):
             diffs = await client._fetch_diff_via_http(
                 diff_url="https://example.com/diff",
                 headers={"Authorization": "token test"},

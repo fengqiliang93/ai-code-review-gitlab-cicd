@@ -1008,7 +1008,7 @@ class TestGitLabClientHTTPDiffFetching:
 
     @pytest.mark.asyncio
     async def test_fetch_merge_request_diffs_uses_http_first(
-        self, test_config: Config
+        self, test_config: Config, httpx_mock
     ) -> None:
         """Test that _fetch_merge_request_diffs tries HTTP method first."""
         client = GitLabClient(test_config)
@@ -1028,23 +1028,29 @@ index abc123..def456 100644
 -old
 +new
 """
-        with patch("httpx.AsyncClient") as mock_client:
-            mock_response = AsyncMock()
-            mock_response.status_code = 200
-            mock_response.text = diff_content
-            mock_client.return_value.__aenter__.return_value.get = AsyncMock(
-                return_value=mock_response
-            )
+        # Configure httpx_mock to return the diff
+        httpx_mock.add_response(
+            url="https://gitlab.com/owner/repo/-/merge_requests/456.diff",
+            status_code=200,
+            text=diff_content,
+        )
 
-            diffs = await client._fetch_merge_request_diffs(mock_mr)
+        diffs = await client._fetch_merge_request_diffs(mock_mr)
 
-            # Should have fetched via HTTP
-            assert len(diffs) >= 1
-            mock_client.return_value.__aenter__.return_value.get.assert_called_once()
+        # Should have fetched via HTTP
+        assert len(diffs) >= 1
+
+        # Verify the request was made
+        requests = httpx_mock.get_requests()
+        assert len(requests) == 1
+        assert (
+            str(requests[0].url)
+            == "https://gitlab.com/owner/repo/-/merge_requests/456.diff"
+        )
 
     @pytest.mark.asyncio
     async def test_fetch_merge_request_diffs_fallback_to_api(
-        self, test_config: Config
+        self, test_config: Config, httpx_mock
     ) -> None:
         """Test fallback to API when HTTP fails."""
         client = GitLabClient(test_config)
@@ -1055,29 +1061,26 @@ index abc123..def456 100644
         mock_mr.iid = 456
         mock_mr.web_url = "https://gitlab.com/owner/repo/-/merge_requests/456"
 
-        # Mock HTTP failure
-        with patch("httpx.AsyncClient") as mock_client:
-            mock_client.return_value.__aenter__.return_value.get.side_effect = (
-                Exception("HTTP error")
-            )
+        # Configure httpx_mock to simulate HTTP failure
+        httpx_mock.add_exception(Exception("HTTP error"))
 
-            # Mock the API fallback method
-            with patch.object(
-                client,
-                "_fetch_merge_request_diffs_via_api",
-                new_callable=AsyncMock,
-            ) as mock_api:
-                mock_api.return_value = [
-                    PullRequestDiff(
-                        file_path="test.py",
-                        new_file=False,
-                        renamed_file=False,
-                        deleted_file=False,
-                        diff="test diff from API",
-                    )
-                ]
+        # Mock the API fallback method
+        with patch.object(
+            client,
+            "_fetch_merge_request_diffs_via_api",
+            new_callable=AsyncMock,
+        ) as mock_api:
+            mock_api.return_value = [
+                PullRequestDiff(
+                    file_path="test.py",
+                    new_file=False,
+                    renamed_file=False,
+                    deleted_file=False,
+                    diff="test diff from API",
+                )
+            ]
 
-                diffs = await client._fetch_merge_request_diffs(mock_mr)
+            diffs = await client._fetch_merge_request_diffs(mock_mr)
 
-                assert len(diffs) == 1
-                mock_api.assert_called_once()
+            assert len(diffs) == 1
+            mock_api.assert_called_once()
