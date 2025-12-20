@@ -2,6 +2,9 @@
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.hatch.build]
+include = ["src/ai_code_review", "src/context_generator"]
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/ai_code_review", "src/context_generator"]
 
