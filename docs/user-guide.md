@@ -209,9 +209,8 @@ jobs:
 - Copy the generated token (starts with `glpat_`)
 
 **For GitHub:**
-- Go to GitHub → **Settings → Developer Settings → Personal Access Tokens → Tokens (classic)**
-- Create token with scopes: `repo`, `read:org`
-- Copy the generated token (starts with `ghp_`)
+- You don't need to create the token, every workflow creates a new one.
+- The GitHub token (`GITHUB_TOKEN`) will be automatically available with `${{ secrets.GITHUB_TOKEN }}`.
 
 1. **Configure CI/CD Variables:**
 
