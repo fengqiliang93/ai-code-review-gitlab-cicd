@@ -793,11 +793,10 @@ class Config(BaseSettings):
         return PlatformProvider.GITLAB
 
     @model_validator(mode="after")
-    @classmethod
-    def validate_model_provider_compatibility(cls, config: Any) -> Any:
+    def validate_model_provider_compatibility(self) -> Config:
         """Validate that the AI model is compatible with the selected provider."""
-        provider = config.ai_provider
-        model = config.get_ai_model()
+        provider = self.ai_provider
+        model = self.get_ai_model()
 
         # Check for obvious mismatches
         if provider == AIProvider.OLLAMA:
@@ -847,7 +846,7 @@ class Config(BaseSettings):
                     f"Or change ai_provider to match your model choice."
                 )
 
-        return config
+        return self
 
     @model_validator(mode="after")
     def set_adaptive_max_chars(self) -> Config:

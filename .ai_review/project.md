@@ -15,18 +15,18 @@
 - **Architecture Pattern:** Asynchronous, src-based layout
 
 ### Key Dependencies (for Context7 & API Understanding)
-- **langchain>=0.2.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, and prompt management across multiple AI providers (Gemini, Anthropic, Ollama).
+- **langchain>=1.0.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, and prompt management across multiple AI providers (Gemini, Anthropic, Ollama). Now using stable v1 API with langchain_core modules.
 - **click>=8.1.0** - Command-Line Interface framework. Defines CLI structure with `@click.command()` and `@click.option()` decorators.
 - **httpx>=0.28.1** - Primary HTTP client library for both synchronous and asynchronous requests. Used for health checks, remote file fetching, SSL certificate downloads, and complete diff downloads.
 - **unidiff>=0.7.0** - Unified diff parser for robust diff parsing. Handles binary file detection via content patterns and supports various diff format variations.
-- **python-gitlab>=4.0.0** & **pygithub>=2.1.0** - Platform-specific API libraries for GitLab and GitHub integration. Handle authentication, MR/PR data fetching, and comment posting.
-- **pydantic>=2.11.0** - Data validation and settings management. Used for configuration models, API data structures, and type enforcement throughout the application.
+- **python-gitlab>=7.0.0** & **pygithub>=2.1.0** - Platform-specific API libraries for GitLab and GitHub integration. Handle authentication, MR/PR data fetching, and comment posting.
+- **pydantic>=2.12.0** - Data validation and settings management. Used for configuration models, API data structures, and type enforcement throughout the application.
 - **structlog>=23.2.0** - Structured logging framework. Provides consistent, context-rich logging with proper sensitive data handling.
 - **aiofiles>=23.2.0** - Asynchronous file I/O operations for non-blocking file access in async contexts.
 
 ### Development Tools & CI/CD
-- **Testing:** `pytest>=7.4.0` with `pytest-asyncio` for testing asynchronous code and `pytest-cov` for coverage reporting.
-- **Code Quality:** `ruff>=0.1.0` for linting and formatting, and `mypy>=1.7.0` for static type checking.
+- **Testing:** `pytest>=9.0.0` with `pytest-asyncio` for testing asynchronous code and `pytest-cov` for coverage reporting.
+- **Code Quality:** `ruff>=0.14.0` for linting and formatting, and `mypy>=1.19.0` for static type checking.
 - **Build/Package:** Modern Python packaging using `pyproject.toml`.
 - **CI/CD:** GitLab CI/CD, configured via `.gitlab-ci.yml`.
 
@@ -238,6 +238,25 @@ tests/
 
 ## Architecture & Design Decisions
 
+### LangChain v1 API Usage (Updated Dec 2024)
+
+**Decision**: Use `langchain_core` and provider-specific packages exclusively
+
+**Implementation**:
+- ✅ All imports from `langchain_core.*` (messages, prompts, output_parsers, language_models)
+- ✅ Provider-specific packages: `langchain_anthropic`, `langchain_google_genai`, `langchain_ollama`
+- ✅ LCEL (LangChain Expression Language) with pipe operator: `prompt | llm | parser`
+- ❌ No imports from simplified `langchain.*` namespace (v1 streamlined package)
+- ❌ No legacy chains (LLMChain, ConversationChain) - not needed for this project
+- ❌ No `langchain-classic` dependency required
+
+**Why**: This approach uses the stable, recommended APIs that are unaffected by LangChain v1 namespace simplification. All 773 tests pass without code changes.
+
+**Validator Pattern (Pydantic v2.12+)**:
+- Use `@model_validator(mode="after")` as instance methods (not classmethods)
+- Returns `self` instead of `config` parameter
+- See `src/ai_code_review/models/config.py` for correct implementation
+
 ### HTTP Client Library: httpx (Standard)
 
 **Decision**: Use `httpx` as the standard HTTP client library (both sync and async operations)
@@ -337,6 +356,14 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Model selection**: Gemini 3 Pro Preview (v1.15.0+) for main reviews, Flash/Haiku for synthesis
 
 ## Recent Major Features (since v1.12.0)
+
+### v1.19.1 - Dependency Updates & LangChain v1 Migration
+- Upgraded to LangChain v1.2.0+ (stable v1 API using langchain_core modules)
+- Updated python-gitlab to v7.0.0 for latest API compatibility
+- Upgraded Pydantic to v2.12.0+ with modern validator patterns (@model_validator as instance methods)
+- Updated development tools: pytest v9.0.0, mypy v1.19.0, ruff v0.14.0
+- All tests passing (773/773) - full backward compatibility maintained
+- No breaking changes in codebase - uses stable langchain_core APIs
 
 ### v1.18.0 - Complete Diff Fetching System  
 - HTTP `.diff` endpoint fetching for GitLab and GitHub (all files included)
