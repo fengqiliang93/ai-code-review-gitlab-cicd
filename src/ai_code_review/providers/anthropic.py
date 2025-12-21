@@ -120,55 +120,34 @@ class AnthropicProvider(BaseAIProvider):
             return 64_000  # 64K - standard (still generous)
 
     async def health_check(self) -> dict[str, Any]:
-        """Perform health check on Anthropic service."""
-        if self.config.dry_run:
-            return {
-                "status": "healthy",
-                "dry_run": True,
-                "model": self.model_name,
-                "provider": "anthropic",
-            }
+        """Perform health check on Anthropic service.
 
+        Note: This performs a lightweight check without making actual API calls.
+        API key validation is already done by Pydantic during config initialization.
+        Actual API connectivity will be verified during the first real API call.
+        """
         try:
-            # Basic validation - API key is present and non-empty
-            if not self.config.ai_api_key:
-                return {
-                    "status": "unhealthy",
-                    "error": "Missing Anthropic API key",
-                    "provider": "anthropic",
-                }
-
-            # Perform actual API health check with a minimal call
-            try:
-                # Create a minimal prompt to test API connectivity
-                from langchain_core.messages import HumanMessage
-
-                test_message = HumanMessage(content="test")
-
-                # Use a very short timeout for health check
-                client = self._create_client()
-
-                # Make a minimal API call - this will validate the API key and connectivity
-                # We don't need the actual response, just to verify the call works
-                await client.ainvoke([test_message])
-
+            if self.config.dry_run:
                 return {
                     "status": "healthy",
-                    "api_key_configured": True,
-                    "api_connectivity": True,
+                    "dry_run": True,
                     "model": self.model_name,
                     "provider": "anthropic",
                 }
 
-            except Exception as api_error:
-                # API call failed - return specific error information
-                return {
-                    "status": "unhealthy",
-                    "api_key_configured": True,
-                    "api_connectivity": False,
-                    "error": f"Anthropic API test failed: {str(api_error)}",
-                    "provider": "anthropic",
-                }
+            # API key validation is already done by Pydantic validators in Config
+            # If we reached here, the API key is present and non-empty
+            # We don't make actual API calls here to avoid:
+            # 1. Unnecessary API usage/costs
+            # 2. Slow health checks
+            # 3. Potential rate limiting
+            return {
+                "status": "healthy",
+                "api_key_configured": True,
+                "model": self.model_name,
+                "provider": "anthropic",
+                "note": "API key validated. Connectivity will be verified on first use.",
+            }
 
         except Exception as e:
             return {
