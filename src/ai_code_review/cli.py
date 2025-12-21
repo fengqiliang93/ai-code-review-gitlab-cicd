@@ -8,6 +8,7 @@ from typing import Any
 
 import click
 import structlog
+from pydantic import ValidationError
 
 from ai_code_review.core.review_engine import ReviewEngine
 from ai_code_review.models.config import (
@@ -25,6 +26,7 @@ from ai_code_review.utils.exceptions import (
 from ai_code_review.utils.platform_exceptions import (
     PlatformAPIError,
 )
+from ai_code_review.utils.validation import sanitize_validation_error
 
 logger = structlog.get_logger(__name__)
 
@@ -493,6 +495,13 @@ def main(**kwargs: Any) -> None:
 
     except KeyboardInterrupt:
         click.echo("\n⏹️  Operation cancelled by user", err=True)
+        sys.exit(1)
+
+    except ValidationError as e:
+        # Handle Pydantic validation errors with sanitized output
+        sanitized_message = sanitize_validation_error(e)
+        logger.error("Configuration validation error", error=sanitized_message)
+        click.echo(f"❌ Configuration validation error:\n{sanitized_message}", err=True)
         sys.exit(1)
 
     except Exception as e:

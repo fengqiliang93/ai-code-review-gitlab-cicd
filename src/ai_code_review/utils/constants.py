@@ -2,6 +2,15 @@
 
 from __future__ import annotations
 
+# Security constants
+SENSITIVE_FIELDS = frozenset({"gitlab_token", "github_token", "ai_api_key"})
+"""Set of field names that contain sensitive data (tokens, API keys).
+
+These fields should be redacted in error messages and logs to prevent
+accidental leakage of credentials. Used by validation error sanitization
+and potentially other security-related features.
+"""
+
 # Token estimation constants
 SYSTEM_PROMPT_ESTIMATED_CHARS = 500
 """Estimated number of characters in the system prompt template.

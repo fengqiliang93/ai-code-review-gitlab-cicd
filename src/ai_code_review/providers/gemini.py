@@ -39,7 +39,9 @@ class GeminiProvider(BaseAIProvider):
 
             return ChatGoogleGenerativeAI(
                 model=self.model_name,
-                google_api_key=self.config.ai_api_key,
+                google_api_key=(
+                    self.config.ai_api_key if self.config.ai_api_key else None
+                ),
                 temperature=self.config.temperature,
                 max_tokens=self.config.max_tokens,
                 timeout=self.config.llm_timeout,

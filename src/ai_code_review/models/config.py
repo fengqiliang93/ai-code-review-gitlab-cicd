@@ -11,6 +11,7 @@ from pydantic import (
     AliasChoices,
     BaseModel,
     Field,
+    SecretStr,
     field_validator,
     model_validator,
 )
@@ -264,7 +265,7 @@ class Config(BaseSettings):
     )
 
     # GitLab configuration
-    gitlab_token: str | None = Field(
+    gitlab_token: SecretStr | None = Field(
         default=None, description="GitLab Personal Access Token"
     )
     gitlab_url: str = Field(
@@ -272,7 +273,7 @@ class Config(BaseSettings):
     )
 
     # GitHub configuration
-    github_token: str | None = Field(
+    github_token: SecretStr | None = Field(
         default=None, description="GitHub Personal Access Token"
     )
     github_url: str = Field(
@@ -305,7 +306,7 @@ class Config(BaseSettings):
         default=None,
         description="AI model name (auto-selects default model if not specified)",
     )
-    ai_api_key: str | None = Field(
+    ai_api_key: SecretStr | None = Field(
         default=None, description="API key for cloud AI providers"
     )
 
@@ -597,12 +598,15 @@ class Config(BaseSettings):
 
     @field_validator("gitlab_token")
     @classmethod
-    def validate_gitlab_token(cls, v: str | None) -> str | None:
+    def validate_gitlab_token(cls, v: SecretStr | str | None) -> SecretStr | None:
         """Validate GitLab token format and provide helpful error message."""
         if v is None:
             return None
 
-        if not (v := v.strip()):
+        # Get the actual value if it's already a SecretStr
+        token_value = v.get_secret_value() if isinstance(v, SecretStr) else v
+
+        if not (token_value := token_value.strip()):
             raise ValueError(
                 "GitLab Personal Access Token cannot be empty. "
                 "Get one at: https://gitlab.com/-/profile/personal_access_tokens "
@@ -610,16 +614,19 @@ class Config(BaseSettings):
                 "Set it as GITLAB_TOKEN environment variable or in .env file."
             )
 
-        return v
+        return SecretStr(token_value)
 
     @field_validator("github_token")
     @classmethod
-    def validate_github_token(cls, v: str | None) -> str | None:
+    def validate_github_token(cls, v: SecretStr | str | None) -> SecretStr | None:
         """Validate GitHub token format and provide helpful error message."""
         if v is None:
             return None
 
-        if not v.strip():
+        # Get the actual value if it's already a SecretStr
+        token_value = v.get_secret_value() if isinstance(v, SecretStr) else v
+
+        if not token_value.strip():
             raise ValueError(
                 "GitHub Personal Access Token cannot be empty. "
                 "Get one at: https://github.com/settings/tokens "
@@ -627,28 +634,49 @@ class Config(BaseSettings):
                 "Set it as GITHUB_TOKEN environment variable or in .env file."
             )
 
-        v = v.strip()
+        token_value = token_value.strip()
 
         # Allow test tokens (common patterns used in testing)
         test_patterns = ("test", "mock", "fake", "dummy", "example")
-        if any(pattern in v.lower() for pattern in test_patterns):
-            return v
+        if any(pattern in token_value.lower() for pattern in test_patterns):
+            return SecretStr(token_value)
 
         # Validate format for real GitHub tokens
         # GitHub classic tokens start with 'ghp_', fine-grained tokens start with 'github_pat_'
-        if len(v) > 20 and not any(pattern in v.lower() for pattern in test_patterns):
-            if not v.startswith(
+        if len(token_value) > 20 and not any(
+            pattern in token_value.lower() for pattern in test_patterns
+        ):
+            if not token_value.startswith(
                 ("ghp_", "github_pat_", "gho_", "ghu_", "ghs_", "ghr_")
             ):
                 raise ValueError(
-                    f"GitHub token format appears invalid: '{v[:12]}...'. "
+                    "GitHub token format appears invalid. "
                     "GitHub tokens typically start with: ghp_ (personal), "
                     "github_pat_ (fine-grained), gho_ (OAuth), ghu_ (user), "
                     "ghs_ (server), or ghr_ (refresh). "
                     "Get a valid token at: https://github.com/settings/tokens"
                 )
 
-        return v
+        return SecretStr(token_value)
+
+    @staticmethod
+    def _extract_secret_value(value: SecretStr | str | None) -> str | None:
+        """
+        Extract the actual string value from a SecretStr or str.
+
+        Helper method to reduce duplication when checking if a secret field
+        is empty. Handles both raw strings (from environment/dict) and
+        SecretStr objects (after Pydantic coercion).
+
+        Args:
+            value: A SecretStr, str, or None value
+
+        Returns:
+            The extracted string value, or None if input was None
+        """
+        if value is None:
+            return None
+        return value.get_secret_value() if isinstance(value, SecretStr) else value
 
     @model_validator(mode="before")
     @classmethod
@@ -688,8 +716,12 @@ class Config(BaseSettings):
             # Validate platform-specific token requirements
             if platform_provider == PlatformProvider.GITLAB:
                 gitlab_token = data.get("gitlab_token")
+                # Check if token is empty (handle both SecretStr and str)
+                token_value = cls._extract_secret_value(gitlab_token)
                 if not gitlab_token or (
-                    isinstance(gitlab_token, str) and not gitlab_token.strip()
+                    token_value
+                    and isinstance(token_value, str)
+                    and not token_value.strip()
                 ):
                     raise ValueError(
                         "GitLab Personal Access Token is required for GitLab platform. "
@@ -716,8 +748,12 @@ class Config(BaseSettings):
                     )
             elif platform_provider == PlatformProvider.GITHUB:
                 github_token = data.get("github_token")
+                # Check if token is empty (handle both SecretStr and str)
+                token_value = cls._extract_secret_value(github_token)
                 if not github_token or (
-                    isinstance(github_token, str) and not github_token.strip()
+                    token_value
+                    and isinstance(token_value, str)
+                    and not token_value.strip()
                 ):
                     raise ValueError(
                         "GitHub Personal Access Token is required for GitHub platform. "
@@ -744,8 +780,12 @@ class Config(BaseSettings):
                 dry_run = data.get("dry_run", False)
                 if not dry_run:
                     ai_api_key = data.get("ai_api_key")
+                    # Check if API key is empty (handle both SecretStr and str)
+                    key_value = cls._extract_secret_value(ai_api_key)
                     if not ai_api_key or (
-                        isinstance(ai_api_key, str) and not ai_api_key.strip()
+                        key_value
+                        and isinstance(key_value, str)
+                        and not key_value.strip()
                     ):
                         provider_urls = {
                             AIProvider.GEMINI: "https://makersuite.google.com/app/apikey",
@@ -938,11 +978,11 @@ class Config(BaseSettings):
         if self.platform_provider == PlatformProvider.GITLAB:
             if not self.gitlab_token:
                 raise ValueError("GitLab token is required for GitLab platform")
-            return self.gitlab_token
+            return self.gitlab_token.get_secret_value()
         elif self.platform_provider == PlatformProvider.GITHUB:
             if not self.github_token:
                 raise ValueError("GitHub token is required for GitHub platform")
-            return self.github_token
+            return self.github_token.get_secret_value()
         else:
             raise ValueError(f"Unsupported platform: {self.platform_provider}")
 

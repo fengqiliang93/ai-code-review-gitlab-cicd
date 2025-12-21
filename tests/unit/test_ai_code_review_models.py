@@ -87,7 +87,7 @@ class TestConfig:
             ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
         )
 
-        assert config.gitlab_token == "test_token"
+        assert config.gitlab_token.get_secret_value() == "test_token"
         assert config.gitlab_url == "https://gitlab.com"
         assert config.platform_provider == PlatformProvider.GITLAB  # Default
         assert config.ai_provider == AIProvider.OLLAMA
@@ -104,12 +104,12 @@ class TestConfig:
             ai_api_key="test_api_key",
         )
 
-        assert config.gitlab_token == "custom_token"
+        assert config.gitlab_token.get_secret_value() == "custom_token"
         assert config.gitlab_url == "https://custom-gitlab.com"
         assert config.platform_provider == PlatformProvider.GITLAB  # Default
         assert config.ai_provider == AIProvider.GEMINI
         assert config.ai_model == "gemini-2.5-pro"
-        assert config.ai_api_key == "test_api_key"
+        assert config.ai_api_key.get_secret_value() == "test_api_key"
 
     def test_config_github_platform(self, monkeypatch: MonkeyPatch) -> None:
         """Test config with GitHub platform."""
@@ -125,7 +125,7 @@ class TestConfig:
         )
 
         assert config.platform_provider == PlatformProvider.GITHUB
-        assert config.github_token == "ghp_test_token"
+        assert config.github_token.get_secret_value() == "ghp_test_token"
         assert config.github_url == "https://api.github.com"  # Default
         assert config.gitlab_token is None  # Not required for GitHub
         assert config.ai_provider == AIProvider.GEMINI
@@ -203,7 +203,7 @@ DRY_RUN=true
 
         # Change to test directory with fixture
         config = Config()  # type: ignore[call-arg] # Config loads from .env file
-        assert config.gitlab_token == "env-token"
+        assert config.gitlab_token.get_secret_value() == "env-token"
         assert config.ai_provider.value == "openai"
         assert config.temperature == 0.7
         assert config.max_tokens == 2048

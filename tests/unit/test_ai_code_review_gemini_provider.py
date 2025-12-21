@@ -49,7 +49,7 @@ class TestGeminiProvider:
         """Test valid configuration."""
         # Should not raise any exceptions
         provider = GeminiProvider(test_config)
-        assert provider.config.ai_api_key == "test_api_key"
+        assert provider.config.ai_api_key.get_secret_value() == "test_api_key"
 
     def test_config_validation_empty_api_key(self) -> None:
         """Test that Config validation catches empty API key for Gemini."""
@@ -89,7 +89,7 @@ class TestGeminiProvider:
         assert client == mock_client
         mock_chat.assert_called_once_with(
             model="gemini-2.5-pro",
-            google_api_key="test_api_key",
+            google_api_key=test_config.ai_api_key,  # Pass SecretStr directly
             temperature=0.1,
             max_tokens=8000,
             timeout=test_config.llm_timeout,

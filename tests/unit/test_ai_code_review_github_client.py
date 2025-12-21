@@ -67,7 +67,7 @@ class TestGitHubClient:
 
             _ = client.github_client
 
-            mock_auth.Token.assert_called_once_with(test_config.github_token)
+            mock_auth.Token.assert_called_once_with(test_config.get_platform_token())
             mock_github.assert_called_once_with(
                 auth=mock_auth_token,
                 base_url=test_config.get_effective_server_url(),

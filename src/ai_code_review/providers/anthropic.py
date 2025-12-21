@@ -55,7 +55,9 @@ class AnthropicProvider(BaseAIProvider):
 
             return ChatAnthropic(
                 model_name=self.model_name,
-                api_key=SecretStr(self.config.ai_api_key or ""),
+                api_key=(
+                    self.config.ai_api_key if self.config.ai_api_key else SecretStr("")
+                ),
                 temperature=self.config.temperature,
                 max_tokens_to_sample=self.config.max_tokens,
                 timeout=self.config.llm_timeout,

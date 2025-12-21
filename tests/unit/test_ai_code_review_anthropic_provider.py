@@ -50,7 +50,7 @@ class TestAnthropicProvider:
         """Test valid configuration."""
         # Should not raise any exceptions
         provider = AnthropicProvider(test_config)
-        assert provider.config.ai_api_key == "test_api_key"
+        assert provider.config.ai_api_key.get_secret_value() == "test_api_key"
 
     def test_config_validation_empty_api_key(self) -> None:
         """Test that Config validation catches empty API key for Anthropic."""
