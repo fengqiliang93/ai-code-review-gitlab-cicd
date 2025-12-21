@@ -182,6 +182,8 @@ on:
 jobs:
   ai-review:
     runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    continue-on-error: true  # Don't block PRs if review fails
     # ⚠️ IMPORTANT: Add write permissions for PR comments
     permissions:
       contents: read
@@ -291,8 +293,8 @@ ai-code-review:
   variables:
     AI_API_KEY: $GEMINI_API_KEY
   before_script:
-    # Install from GitLab repository (not published on PyPI yet)
-    - pip install git+https://gitlab.com/redhat/edge/ci-cd/ai-code-review.git
+    # Install from GitLab repository
+    - pip install ai-code-review-cli
   script:
     - ai-code-review --post
   allow_failure: true
@@ -311,6 +313,8 @@ on:
 jobs:
   ai-review:
     runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v4
@@ -318,7 +322,7 @@ jobs:
           python-version: '3.12'
       - name: Install from repository
         run: |
-          pip install git+https://gitlab.com/redhat/edge/ci-cd/ai-code-review.git
+          pip install ai-code-review-cli
       - name: Run AI Review
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

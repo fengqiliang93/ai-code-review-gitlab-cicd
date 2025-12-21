@@ -54,6 +54,8 @@ on:
 jobs:
   ai-review:
     runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    continue-on-error: true
     permissions:
       contents: read
       pull-requests: write
@@ -293,7 +295,7 @@ synthesis_model: "gemini-2.5-flash"  # Default for Gemini
 
 ```bash
 # Install using uv (recommended)
-uv sync
+uv sync --all-extras
 
 # Or with pip
 pip install -e .
@@ -304,7 +306,7 @@ pip install -e .
 
 ## 🔧 Common Issues
 
-### gRPC Warnings with Google Gemini
+### gRPC Warnings with Google Gemini (only for `ai-generate-context`)
 
 When using Google Gemini provider, you may see harmless gRPC connection warnings:
 
@@ -317,11 +319,10 @@ I0000 00:00:1759934851.372144 Other threads are currently calling into gRPC, ski
 
 ```bash
 # Suppress warnings by redirecting stderr
-ai-code-review --local 2>/dev/null
 ai-generate-context . 2>/dev/null
 
 # Or use alternative provider (no warnings)
-ai-code-review --local --provider ollama
+ai-generate-context . --provider ollama
 ```
 
 ## 📖 Documentation
