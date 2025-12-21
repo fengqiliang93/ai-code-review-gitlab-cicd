@@ -135,3 +135,24 @@ create-pages:
   pages: true
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+ # Publish the package to PyPI
+publish-package:
+  image: quay.io/automotive-toolchain/python3-uv:latest
+  stage: deploy
+  id_tokens:
+    PYPI_ID_TOKEN:
+      aud: pypi
+  script:
+    - |
+      TAG_VERSION=${CI_COMMIT_TAG#v}
+      PKG_VERSION=$(grep '^version = ' pyproject.toml | cut -d'"' -f2)
+      if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+        echo "Tag version ($TAG_VERSION) doesn't match package version ($PKG_VERSION)"
+        exit 1
+      fi
+    - uv build
+    - uv run twine check dist/*
+    - uv publish
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/
