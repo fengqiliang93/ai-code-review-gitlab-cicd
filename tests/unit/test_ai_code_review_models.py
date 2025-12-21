@@ -38,7 +38,7 @@ def clear_config_env_vars(monkeypatch: MonkeyPatch) -> None:
         "CI_MERGE_REQUEST_IID",
         "CI_SERVER_URL",
         "GITHUB_REPOSITORY",  # GitHub Actions auto-detection
-        "GITHUB_SERVER_URL",  # GitHub Enterprise
+        "GITHUB_API_URL",  # GitHub Actions API URL
         "GITLAB_CI",  # GitLab CI detection
         "GITHUB_ACTIONS",  # GitHub Actions detection
         "TEMPERATURE",
@@ -401,7 +401,7 @@ DRY_RUN=true
             "CI_MERGE_REQUEST_IID",  # GitLab CI
             "CI_SERVER_URL",  # GitLab CI
             "GITHUB_REPOSITORY",  # GitHub Actions
-            "GITHUB_SERVER_URL",  # GitHub Actions
+            "GITHUB_API_URL",  # GitHub Actions
         ]
         for var in ci_vars_to_clear:
             monkeypatch.delenv(var, raising=False)
@@ -534,7 +534,7 @@ DRY_RUN=true
             "CI_SERVER_URL",
             "GITLAB_CI",
             "GITHUB_REPOSITORY",  # Clear GitHub vars too
-            "GITHUB_SERVER_URL",
+            "GITHUB_API_URL",
         ]
         for var in ci_vars_to_clear:
             monkeypatch.delenv(var, raising=False)

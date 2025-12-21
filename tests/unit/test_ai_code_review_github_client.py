@@ -18,7 +18,7 @@ def test_config(monkeypatch) -> Config:
     """Test configuration for GitHub isolated from environment variables."""
     # Clear CI environment variables that might interfere
     monkeypatch.delenv("CI_SERVER_URL", raising=False)
-    monkeypatch.delenv("GITHUB_SERVER_URL", raising=False)
+    monkeypatch.delenv("GITHUB_API_URL", raising=False)
     monkeypatch.delenv("CI_PROJECT_PATH", raising=False)
     monkeypatch.delenv("CI_MERGE_REQUEST_IID", raising=False)
 

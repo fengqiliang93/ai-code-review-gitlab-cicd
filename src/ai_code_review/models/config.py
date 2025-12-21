@@ -396,8 +396,8 @@ class Config(BaseSettings):
     )
     server_url: str | None = Field(
         default=None,
-        validation_alias=AliasChoices("GITHUB_SERVER_URL", "CI_SERVER_URL"),
-        description="Platform server URL (CI_SERVER_URL for GitLab, GITHUB_SERVER_URL for GitHub)",
+        validation_alias=AliasChoices("GITHUB_API_URL", "CI_SERVER_URL"),
+        description="Platform server URL (CI_SERVER_URL for GitLab, GITHUB_API_URL for GitHub)",
     )
 
     # Legacy GitLab CI/CD variables (for backward compatibility)
