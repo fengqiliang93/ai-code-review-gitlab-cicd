@@ -944,34 +944,18 @@ class Config(BaseSettings):
         return self.pull_request_number or self.ci_merge_request_iid
 
     def get_effective_server_url(self) -> str:
-        """Get effective server URL prioritizing CI environment.
-
-        Priority order:
-        1. Explicit override (server_url) - wins if not auto-mapped from GITHUB_SERVER_URL
-        2. Platform-specific handling:
-           - GitHub: Use github_url (GITHUB_SERVER_URL is not an API URL)
-           - GitLab: Use ci_server_url if available
-        3. Platform defaults (github_url or gitlab_url)
-        """
-        # Special handling for GitHub: GITHUB_SERVER_URL is auto-mapped to server_url
-        # but it's not a valid API URL. Ignore it if it matches GITHUB_SERVER_URL.
-        if self.platform_provider == PlatformProvider.GITHUB:
-            # Check if server_url is explicitly set (not from GITHUB_SERVER_URL)
-            github_server_url = os.getenv("GITHUB_SERVER_URL")
-            if self.server_url and self.server_url != github_server_url:
-                # Explicit override (e.g., GitHub Enterprise custom URL)
-                return self.server_url
-            # Use github_url default (ignoring GITHUB_SERVER_URL which is not an API URL)
-            return self.github_url
-
-        # For GitLab: Standard priority order
+        """Get effective server URL prioritizing CI environment."""
+        # Priority: new fields -> legacy GitLab fields -> platform defaults
         if self.server_url:
             return self.server_url
         if self.ci_server_url:
             return self.ci_server_url
 
-        # Default GitLab URL
-        return self.gitlab_url
+        # Return platform-specific default
+        if self.platform_provider == PlatformProvider.GITHUB:
+            return self.github_url
+        else:
+            return self.gitlab_url
 
     def get_platform_token(self) -> str:
         """Get the appropriate token for the configured platform."""
