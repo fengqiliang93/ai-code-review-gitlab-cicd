@@ -51,6 +51,7 @@ class ReviewEngine:
         if config.log_level.upper() == "INFO":
             logging.getLogger("httpx").setLevel(logging.WARNING)
             logging.getLogger("urllib3").setLevel(logging.WARNING)
+            logging.getLogger("google_genai").setLevel(logging.WARNING)
 
     def _create_platform_client(self, config: Config) -> PlatformClientInterface:
         """Create platform client instance based on configuration."""
