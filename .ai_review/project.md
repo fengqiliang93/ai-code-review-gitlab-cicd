@@ -27,7 +27,7 @@
 ### Development Tools & CI/CD
 - **Testing:** `pytest>=9.0.0` with `pytest-asyncio` for testing asynchronous code and `pytest-cov` for coverage reporting.
 - **Code Quality:** `ruff>=0.14.0` for linting and formatting, and `mypy>=1.19.0` for static type checking.
-- **Build/Package:** Modern Python packaging using `pyproject.toml`.
+- **Build/Package:** Modern Python packaging using `uv` and `pyproject.toml`. It uses `uv.lock` to lock the versions.
 - **CI/CD:** GitLab CI/CD, configured via `.gitlab-ci.yml`.
 
 ## Architecture & Code Organization
