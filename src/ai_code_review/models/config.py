@@ -341,7 +341,7 @@ class Config(BaseSettings):
 
     # AI model parameters
     temperature: float = Field(
-        default=0.1,
+        default=0.0,
         description="Temperature for AI responses (0.0-2.0, lower = more deterministic)",
         ge=0.0,
         le=2.0,

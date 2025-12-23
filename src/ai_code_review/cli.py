@@ -259,7 +259,7 @@ def _setup_logging(config: Config) -> None:
     "--temperature",
     type=float,
     default=None,
-    help="AI response temperature 0.0-2.0 (default: 0.1)",
+    help="AI response temperature 0.0-2.0 (default: 0.0)",
 )
 @click.option(
     "--max-tokens",
