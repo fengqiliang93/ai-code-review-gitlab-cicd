@@ -81,7 +81,7 @@ src/ai_code_review/
 ├── models/                     # 📋 Data models and validation
 │   ├── config.py               # ⚙️  Multi-platform configuration with Pydantic
 │   ├── platform.py             # 🌐 Platform-agnostic data models
-│   └── review.py               # 📝 Review data structures
+│   └── review.py               # 📝 Review data structures (Pydantic models for structured output)
 ├── providers/                  # 🤖 AI provider implementations
 │   ├── base.py                 # 🔧 Abstract base provider
 │   ├── anthropic.py            # 🟠 Anthropic Claude implementation
@@ -90,7 +90,11 @@ src/ai_code_review/
 └── utils/                      # 🛠️  Shared utilities
     ├── exceptions.py           # ❌ Custom exceptions
     ├── platform_exceptions.py  # 🚫 Platform-specific exceptions
-    ├── prompts.py              # 💬 LangChain prompt templates
+    ├── prompts.py              # 💬 LangChain prompt templates (structured output)
+    ├── templates.py            # 🎨 Jinja2 template engine for review rendering
+    ├── review_templates/       # 📄 Jinja2 templates for markdown generation
+    │   ├── local_review.md.j2  #    Terminal-friendly format
+    │   └── remote_review.md.j2 #    GitLab/GitHub format with collapsible sections
     └── ssl_utils.py            # 🔒 SSL certificate utilities
 ```
 
@@ -149,11 +153,29 @@ src/ai_code_review/
 
 #### 💬 `utils/prompts.py` - AI Prompt Management
 
-- LangChain prompt templates for **different review formats**
-- **Full format:** Collapsible sections with MR summary (remote reviews)
-- **Local format:** Simple, terminal-friendly output (local reviews)
-- Helper functions for content extraction and formatting
-- **Modify when:** Improving AI output quality or adding new formats
+- LangChain prompt templates with **structured output** using Pydantic models
+- Uses `llm.with_structured_output(CodeReview)` for type-safe LLM responses
+- Chain-of-Thought (CoT) reasoning in system prompts for better analysis
+- **Removed format instructions** - structure defined by Pydantic schema
+- Fallback to `StrOutputParser` for models without structured output support
+- **Modify when:** Improving review reasoning, prompt quality, or tone
+
+#### 🎨 `utils/templates.py` - Jinja2 Template Engine
+
+- Renders structured `CodeReview` objects to platform-specific markdown
+- Cached Jinja2 environment for performance (`@functools.cache`)
+- Custom filters: `severity_emoji`, `issue_type_emoji`, `risk_emoji`
+- Template selection: `local_review.md.j2` vs `remote_review.md.j2`
+- **Security**: Uses `autoescape=False` for markdown (XSS mitigated by platforms)
+- **Modify when:** Changing review layout, adding new platforms, or custom filters
+
+#### 📄 `utils/review_templates/*.j2` - Review Templates
+
+- **`remote_review.md.j2`**: GitLab/GitHub format with `<details>` collapsible sections
+- **`local_review.md.j2`**: Terminal-friendly format without HTML
+- Support for MR summary, file reviews, priority issues, code examples
+- **Packaged via `PackageLoader`** for robust distribution (editable and built packages)
+- **Modify when:** Adjusting review structure, adding new sections, or improving readability
 
 #### ⚙️ `models/config.py` - Configuration System
 
@@ -180,14 +202,16 @@ pygithub>=2.1.0        # GitHub API client
 # AI and LangChain
 langchain>=0.2.0                # LLM framework
 langchain-community>=0.2.0      # Community integrations
-langchain-google-genai>=2.0.0   # Gemini integration
+langchain-google-genai>=4.0.0   # Gemini integration (with structured output)
+langchain-anthropic>=0.3.0      # Anthropic Claude integration
+langchain-ollama>=1.0.0         # Ollama LangChain integration
 ollama>=0.2.0                   # Local LLM client
-langchain-ollama>=0.2.0         # Ollama LangChain integration
 
 # Data and Configuration
-pydantic>=2.5.0          # Data validation and settings
+pydantic>=2.5.0          # Data validation and settings (structured output schemas)
 pydantic-settings>=2.10.1 # Settings management
 structlog>=23.2.0        # Structured logging
+jinja2>=3.1.0            # Template engine for markdown rendering
 
 # Git Integration
 GitPython>=3.1.40        # Local Git operations (requires Git binary installed)
@@ -210,6 +234,222 @@ pytest-cov>=6.2.1       # Coverage reporting
 # Development Workflow
 pre-commit>=4.3.0  # Git hooks
 uv                  # Package management
+```
+
+## 🎨 Structured Output Architecture
+
+### Overview
+
+The AI Code Review tool uses **Pydantic-based structured output** with **Jinja2 templating** to generate type-safe, platform-specific reviews. This architecture replaced the previous string-based output parsing system in v2.0.
+
+### Architecture Components
+
+**1. Pydantic Models** (`models/review.py`):
+
+```python
+class ReviewComment(BaseModel):
+    """Individual code review comment with structured fields."""
+    severity: Literal["critical", "major", "minor", "suggestion"]
+    issue_type: str
+    file_path: str  # Inherited from parent FileReview
+    line_number: int | None
+    description: str
+    suggestion: str | None
+    code_example: str | None  # For concrete fixes
+
+class FileReview(BaseModel):
+    """Review for a single file."""
+    file_path: str
+    summary: str
+    comments: list[ReviewComment]
+
+class CodeReview(BaseModel):
+    """Complete code review with all findings."""
+    file_reviews: list[FileReview]
+    priority_issues: list[str]
+    minor_suggestions: list[str]
+    overall_assessment: str
+    general_feedback: str = ""
+    # Summary fields (optional for local reviews)
+    summary: str | None = None
+    key_changes: list[str] | None = None
+    risk_level: Literal["low", "medium", "high"] | None = None
+```
+
+**2. LLM Integration** (`utils/prompts.py`):
+
+```python
+def create_review_chain(llm: BaseChatModel, config: Config) -> Runnable:
+    """Create review chain with structured output."""
+    try:
+        # Primary: Use structured output (Gemini, Anthropic, OpenAI)
+        structured_llm = llm.with_structured_output(CodeReview)
+        prompt = create_review_prompt(...)  # No format instructions
+        return prompt | structured_llm
+    except (NotImplementedError, AttributeError):
+        # Fallback: String output for Ollama or older models
+        legacy_prompt = create_legacy_review_prompt(...)  # With format instructions
+        return legacy_prompt | llm | StrOutputParser()
+```
+
+**3. Template Rendering** (`utils/templates.py`, `utils/review_templates/*.j2`):
+
+```python
+@cache
+def _get_or_create_environment() -> Environment:
+    """Cached Jinja2 environment with custom filters."""
+    env = Environment(
+        loader=PackageLoader("ai_code_review.utils", "review_templates"),
+        autoescape=False,  # Markdown generation
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    env.filters["severity_emoji"] = _severity_emoji
+    env.filters["risk_emoji"] = _risk_emoji
+    return env
+
+def render_review(
+    review: CodeReview,
+    template_type: Literal["gitlab", "github", "local"],
+    include_summary: bool = True,
+) -> str:
+    """Render structured review to platform-specific markdown."""
+    env = _get_or_create_environment()
+    template_name = "local_review.md.j2" if template_type == "local" else "remote_review.md.j2"
+    template = env.get_template(template_name)
+    return template.render(review=review, include_summary=include_summary)
+```
+
+### Key Benefits
+
+- **Type Safety**: Pydantic validates LLM output structure
+- **Separation of Concerns**: Logic (Pydantic) vs Presentation (Jinja2)
+- **Platform Flexibility**: Same data, different templates (GitLab/GitHub/Local)
+- **Prompt Optimization**: Removed ~2000 tokens of format instructions
+- **Robustness**: Automatic fallback for non-structured models
+- **Maintainability**: Change layout without touching prompts
+
+### Prompt Engineering
+
+**Structured Output Approach:**
+- **No format instructions** - schema defined by Pydantic `Field(description=...)`
+- **Focus on reasoning** - Chain-of-Thought (CoT) process in system prompt
+- **Quality over format** - More space for few-shot examples and analysis guidance
+- **Schema-level hints** - Explicit instructions in Pydantic field descriptions
+
+**Example Pydantic Field:**
+
+```python
+code_example: str | None = Field(
+    default=None,
+    description="REQUIRED for concrete fixes: Code snippet demonstrating the exact fix. "
+                "Include for: security vulnerabilities, logic errors, bug fixes, "
+                "performance improvements. Omit for: exploratory suggestions, "
+                "architectural advice, questions.",
+)
+```
+
+### Template System
+
+**Remote Template** (`remote_review.md.j2`):
+- Collapsible sections using `<details>` tags
+- Emoji indicators for severity/risk
+- MR summary section (optional)
+- File-by-file reviews
+- Priority issues and suggestions
+
+**Local Template** (`local_review.md.j2`):
+- Terminal-friendly (no HTML)
+- Compact format
+- File reviews without nesting
+- Simpler structure
+
+**Template Packaging:**
+- Uses `PackageLoader` for robust distribution
+- Works with editable installs (`pip install -e .`)
+- Works with built packages (wheel/sdist)
+- Forced inclusion in `pyproject.toml`:
+  ```toml
+  [tool.hatch.build.targets.wheel.force-include]
+  "src/ai_code_review/utils/review_templates" = "ai_code_review/utils/review_templates"
+  ```
+
+### Fallback Strategy
+
+**Legacy String Output:**
+- For Ollama models or LLMs without structured output support
+- Uses `create_legacy_review_prompt()` with format instructions
+- Outputs markdown string directly (bypasses templates)
+- Detected by checking for empty `file_reviews` and specific markers
+
+### Common Issues
+
+**1. LLM Returns Unexpected Type:**
+```python
+# Handled in review_engine.py
+if isinstance(review_response, CodeReview):
+    review = review_response
+elif isinstance(review_response, dict):
+    review = CodeReview.model_validate(review_response)
+elif review_response is None:
+    raise AIProviderError("LLM returned None")
+else:
+    raise AIProviderError(f"Unexpected type: {type(review_response)}")
+```
+
+**2. Template Not Found (Distribution Issue):**
+- Ensure `PackageLoader` is used (not `FileSystemLoader`)
+- Verify `force-include` in `pyproject.toml`
+- Test with `pip install -e .` and `pip install dist/*.whl`
+
+**3. Markdown Breakage (Nested Backticks):**
+- Use 4 backticks (````) in templates for code fences
+- Prevents LLM-generated triple backticks from breaking structure
+
+### Extending the System
+
+**Add New Template:**
+
+```python
+# 1. Create template: src/ai_code_review/utils/review_templates/slack_review.md.j2
+# 2. Add template type
+def render_review(
+    review: CodeReview,
+    template_type: Literal["gitlab", "github", "local", "slack"],
+    ...
+) -> str:
+    if template_type == "slack":
+        template_name = "slack_review.md.j2"
+    ...
+```
+
+**Add Custom Filter:**
+
+```python
+# In utils/templates.py
+def _custom_filter(value: str) -> str:
+    """Custom Jinja2 filter."""
+    return value.upper()
+
+@cache
+def _get_or_create_environment() -> Environment:
+    env = Environment(...)
+    env.filters["custom_filter"] = _custom_filter
+    return env
+```
+
+**Modify Pydantic Schema:**
+
+```python
+# In models/review.py
+class CodeReview(BaseModel):
+    # Add new field
+    security_score: int | None = Field(
+        default=None,
+        description="Security assessment score from 0-100. Higher is better.",
+        ge=0,
+        le=100,
+    )
 ```
 
 ## 🚀 Complete Diff Fetching
@@ -1267,6 +1507,9 @@ LOG_LEVEL=DEBUG ai-code-review --local
 
 # Remote review debugging
 LOG_LEVEL=DEBUG ai-code-review group/project 123
+
+# Debug structured output (shows LLM response type)
+LOG_LEVEL=DEBUG ai-code-review project/123 2>&1 | grep "structured_output"
 
 # In code
 import structlog

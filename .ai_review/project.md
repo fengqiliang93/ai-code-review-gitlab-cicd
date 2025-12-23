@@ -15,7 +15,8 @@
 - **Architecture Pattern:** Asynchronous, src-based layout
 
 ### Key Dependencies (for Context7 & API Understanding)
-- **langchain>=1.0.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, and prompt management across multiple AI providers (Gemini, Anthropic, Ollama). Now using stable v1 API with langchain_core modules.
+- **langchain>=1.0.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, prompt management, and **structured output** (`with_structured_output()`) across multiple AI providers (Gemini, Anthropic, Ollama). Now using stable v1 API with langchain_core modules.
+- **jinja2>=3.1.0** - Template engine for rendering structured `CodeReview` Pydantic models to platform-specific markdown formats (GitLab/GitHub with collapsible sections, Local terminal-friendly).
 - **click>=8.1.0** - Command-Line Interface framework. Defines CLI structure with `@click.command()` and `@click.option()` decorators.
 - **httpx>=0.28.1** - Primary HTTP client library for both synchronous and asynchronous requests. Used for health checks, remote file fetching, SSL certificate downloads, and complete diff downloads.
 - **unidiff>=0.7.0** - Unified diff parser for robust diff parsing. Handles binary file detection via content patterns and supports various diff format variations.
@@ -44,14 +45,18 @@ src/ai_code_review/
 ├── models/
 │   ├── config.py           # Configuration (CRITICAL)
 │   ├── platform.py         # Platform data models
-│   └── review.py           # Review result models
+│   └── review.py           # Review result models (Pydantic schemas for structured output)
 ├── providers/
 │   ├── base.py             # AI provider interface
 │   ├── anthropic.py        # Claude integration
 │   ├── gemini.py           # Gemini integration
 │   └── ollama.py           # Ollama integration
 └── utils/
-    ├── prompts.py          # LangChain prompt templates
+    ├── prompts.py          # LangChain prompt templates (structured output, CoT reasoning)
+    ├── templates.py        # Jinja2 template engine and filters
+    ├── review_templates/   # Jinja2 markdown templates
+    │   ├── local_review.md.j2   # Terminal-friendly format
+    │   └── remote_review.md.j2  # GitLab/GitHub with <details> sections
     ├── constants.py        # Constants and defaults
     └── exceptions.py       # Custom exceptions
 
@@ -82,8 +87,11 @@ tests/
   - Adaptive context window sizing
   - Skip review logic
   Changes here directly impact core review functionality.
-- **`src/ai_code_review/utils/prompts.py`** - LangChain prompt templates and chain construction. v1.15.0+ includes synthesis chain for comment preprocessing. Critical for review quality.
+- **`src/ai_code_review/utils/prompts.py`** - LangChain prompt templates and chain construction. **v2.0+ uses structured output** with `llm.with_structured_output(CodeReview)` - no format instructions in prompts. Includes Chain-of-Thought (CoT) reasoning, synthesis chain for comment preprocessing, and fallback to `StrOutputParser` for non-structured models. Critical for review quality.
+- **`src/ai_code_review/utils/templates.py`** - Jinja2 template engine for rendering structured `CodeReview` objects to markdown. Cached environment with custom filters (`severity_emoji`, `risk_emoji`). Uses `PackageLoader` for robust distribution.
+- **`src/ai_code_review/utils/review_templates/*.j2`** - Platform-specific Jinja2 templates. `remote_review.md.j2` for GitLab/GitHub (collapsible sections), `local_review.md.j2` for terminal (simple format). Packaged via `force-include` in `pyproject.toml`.
 - **`src/ai_code_review/models/platform.py`** - Platform data models including `PullRequestData`, `Review`, `ReviewComment`. Extended in v1.15.0 for comment synthesis support.
+- **`src/ai_code_review/models/review.py`** - Pydantic models for structured LLM output: `CodeReview`, `FileReview`, `ReviewComment`, `ReviewSummary`. **Critical for v2.0 structured output**. Fields have detailed `description` for LLM guidance. `ReviewResult.to_markdown()` uses Jinja2 templates.
 - **`src/ai_code_review/providers/base.py`** - Base provider interface. All AI providers must implement this. Includes adaptive context window methods.
 - **Platform Clients**:
   - `src/ai_code_review/core/gitlab_client.py` - GitLab API integration via `python-gitlab`. Includes complete diff fetching via HTTP `.diff` endpoints using `unidiff` library.
@@ -100,6 +108,18 @@ tests/
 ## Code Review Focus Areas
 
 ### Critical Review Areas
+
+- **[Structured Output Architecture v2.0]** - The project uses Pydantic models for type-safe LLM outputs and Jinja2 for rendering:
+  - **Pydantic Models** (`models/review.py`): All review data structures must be Pydantic models with `Field(description=...)` for LLM guidance
+  - **Chain Construction** (`utils/prompts.py`): Use `llm.with_structured_output(CodeReview)` for structured models, fallback to `StrOutputParser` for non-supporting models
+  - **No Format Instructions**: Prompts should focus on analysis quality (CoT reasoning, examples) - structure is defined by Pydantic schema
+  - **Template Rendering** (`utils/templates.py`): Always use `render_review()` to convert `CodeReview` to markdown - never manual string formatting
+  - **Template Files** (`utils/review_templates/*.j2`): Use Jinja2 syntax, `autoescape=False`, apply `|e` filter to user-controlled variables
+  - **Template Packaging**: Templates must be in `force-include` section of `pyproject.toml` and use `PackageLoader` (not `FileSystemLoader`)
+  - **Response Type Handling** (`review_engine.py`): Handle `CodeReview`, `dict`, `str`, and `None` responses - never assume single type
+  - **Fallback Detection**: Check for legacy string output by testing for empty `file_reviews` and specific `overall_assessment` markers
+  - **Field Descriptions**: Pydantic `Field(description=...)` acts as in-schema instructions for LLM - be explicit and directive
+  - **Code Examples**: Use 4 backticks (````) in templates to prevent markdown breakage from LLM-generated triple backticks
 
 - **[Configuration Layer System]** - The project uses a strict layered config system: CLI > Env > File > Defaults. When reviewing changes to `models/config.py`:
   - **Never approve `default_factory` usage with field references** - this breaks the layered system
@@ -127,12 +147,14 @@ tests/
   - Ensure provider-specific logic stays in provider classes, not in `ReviewEngine`
   - Review model override support (e.g., `_create_ai_provider(model_override="...")` for synthesis)
 
-- **[LangChain Prompt and Chain Management]** - Review synthesis and main review chains:
-  - Scrutinize changes to prompt templates in `utils/prompts.py`
-  - Verify chain construction: `prompt | model | output_parser`
-  - Check context formatting for review synthesis phase (filters bot comments, author prioritization)
-  - Ensure model parameters (temperature, max_tokens, num_ctx) are passed correctly
-  - Review output handling - synthesis produces string, main review produces structured markdown
+- **[LangChain Prompt and Chain Management]** - Review synthesis and main review chains (v2.0 structured output):
+  - Scrutinize changes to prompt templates in `utils/prompts.py` - ensure no format instructions, only reasoning guidance
+  - Verify chain construction: `prompt | llm.with_structured_output(CodeReview)` for structured, `prompt | llm | StrOutputParser()` for fallback
+  - Check `include_mr_summary` flag propagation - affects both prompt content and LLM instructions (skip summary fields when False)
+  - Ensure model parameters (temperature, max_tokens, num_ctx, gemini_thinking_budget) are passed correctly
+  - Review output handling - synthesis produces string, main review produces `CodeReview` object (not markdown)
+  - Verify `create_review_chain()` exception handling distinguishes `NotImplementedError`, `AttributeError`, and generic `Exception`
+  - Check that fallback uses `create_legacy_review_prompt()` (with format instructions) not `create_review_prompt()`
 
 - **[Context Loading Hierarchy]** - Team context > Project context > Commit history:
   - Verify `team_context_file` is loaded before `project_context_file`
@@ -228,10 +250,46 @@ tests/
     *   **Correct**: Validators should only validate, not set values
     *   Test with: `Config(field=value)` to ensure value is respected
 
-*   **❌ Ignoring structured output**:
+*   **❌ Ignoring structured output** (pre-v2.0):
     *   Manually parsing LLM JSON/string outputs is error-prone
     *   **Correct**: Use LangChain's `PydanticOutputParser` or `model.with_structured_output()`
-    *   For this project: Most output is markdown (free-form), synthesis produces strings
+    *   **v2.0+**: Main review uses `with_structured_output(CodeReview)`, synthesis still produces strings
+
+*   **❌ Using FileSystemLoader for Jinja2 templates** (v2.0):
+    *   **Problem**: `Path(__file__).parent` breaks in ZipApps, frozen executables, and some package installs
+    *   **Impact**: `TemplateNotFound` errors in production/distribution
+    *   **Solution**: Use `PackageLoader("ai_code_review.utils", "review_templates")` for robust distribution
+    *   **Also**: Ensure templates are in `force-include` section of `pyproject.toml`
+
+*   **❌ Assuming single LLM response type** (v2.0):
+    *   **Problem**: LLMs may return `CodeReview`, `dict`, `str`, or `None` depending on model/provider/errors
+    *   **Impact**: Uncaught exceptions, silent failures, bad UX
+    *   **Solution**: Handle all types explicitly with appropriate error messages and fallbacks
+    *   **Example**: Check `isinstance(response, CodeReview)`, validate dicts, handle None as provider error
+
+*   **❌ Adding format instructions to structured output prompts** (v2.0):
+    *   **Problem**: Wasted tokens - format is defined by Pydantic schema
+    *   **Impact**: Longer prompts, higher costs, potential LLM confusion
+    *   **Solution**: Use `create_review_prompt()` (no format) for structured, `create_legacy_review_prompt()` (with format) for fallback
+    *   **Focus**: Prompts should guide reasoning (CoT), provide examples, define tone - not describe JSON structure
+
+*   **❌ Manual markdown string building for reviews** (v2.0):
+    *   **Problem**: Mixing presentation logic with business logic, hard to maintain
+    *   **Impact**: Inconsistent formatting, difficult to add new platforms, hard to test
+    *   **Solution**: Always use `ReviewResult.to_markdown(template_type)` which calls `render_review()` with Jinja2 templates
+    *   **Templates**: Modify `.j2` files for layout changes, not Python code
+
+*   **❌ Using triple backticks in Jinja2 templates for code fences** (v2.0):
+    *   **Problem**: LLM-generated `code_example` may contain triple backticks, breaking markdown structure
+    *   **Impact**: Malformed markdown, broken rendering on GitLab/GitHub
+    *   **Solution**: Use 4 backticks (````) in templates to safely enclose content with triple backticks
+    *   **Example**: ````python\n{{ comment.code_example }}\n````
+
+*   **❌ Not escaping user-controlled variables in templates** (v2.0):
+    *   **Problem**: File paths, commit messages can contain HTML/markdown that breaks rendering
+    *   **Impact**: Broken markdown, potential XSS (mitigated by platform sanitization)
+    *   **Solution**: Apply `|e` filter to user-controlled variables: `{{ file_review.file_path | e }}`
+    *   **Note**: `autoescape=False` is intentional for markdown generation - manual escaping required
 
 ---
 <!-- MANUAL SECTIONS - DO NOT MODIFY THIS LINE -->
@@ -353,9 +411,38 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Multiple AI providers**: Enables fallback when one service is unavailable
 - **Adaptive context windows**: Automatically adjusts based on diff size (see `get_adaptive_context_size()`)
 - **Blocking I/O at startup**: Acceptable for initialization operations (config loading, health checks)
-- **Model selection**: Gemini 3 Pro Preview (v1.15.0+) for main reviews, Flash/Haiku for synthesis
+- **Model selection**: Gemini 3 Pro Preview (v2.0+) for main reviews, Gemini 3 Flash Preview for synthesis. Anthropic uses Claude Sonnet 4.5 / Haiku 4.5. Ollama uses qwen2.5-coder:14b (same for main and synthesis to avoid loading two models)
+- **Temperature**: Default `0.0` (v2.0+) for deterministic reviews. Lower variability prioritized over exploration
+- **Gemini Thinking Budget**: Default `512` tokens (v2.0+) for Gemini 2.5+ internal reasoning. Balances latency and quality for CI/CD
 
 ## Recent Major Features (since v1.12.0)
+
+### v2.0 - Structured Output with Jinja2 Templates (LATEST)
+- **Structured Output Architecture**: Migrated from `StrOutputParser` to `llm.with_structured_output(CodeReview)` using Pydantic models
+- **Jinja2 Templating**: Separated data structure from presentation with platform-specific templates (`remote_review.md.j2`, `local_review.md.j2`)
+- **Prompt Optimization**: Removed ~2000 tokens of format instructions, added Chain-of-Thought (CoT) reasoning, focused on review quality
+- **Enhanced Pydantic Models**: `CodeReview`, `FileReview`, `ReviewComment` with detailed field descriptions for LLM guidance
+- **Template Packaging**: Uses `PackageLoader` with `force-include` in `pyproject.toml` for robust distribution
+- **Fallback Strategy**: Automatic fallback to `StrOutputParser` for Ollama/models without structured output support
+- **Model Updates**: Updated defaults to `gemini-3-pro-preview`, `gemini-3-flash-preview`, `claude-sonnet-4-5`, `claude-haiku-4-5`, `qwen2.5-coder:14b`
+- **Temperature Optimization**: Changed default from `0.1` to `0.0` for deterministic reviews
+- **Gemini Thinking Budget**: Added `gemini_thinking_budget` parameter (default: 512 tokens) to control Gemini 2.5+ internal reasoning
+- **Improved Error Handling**: Robust handling of unexpected LLM response types (`dict`, `None`, `str`) with detailed logging
+
+**Key Files Changed:**
+- `models/review.py`: New Pydantic models for structured output
+- `utils/prompts.py`: Removed format instructions, added CoT, structured output chains
+- `utils/templates.py` (NEW): Jinja2 environment with custom filters
+- `utils/review_templates/*.j2` (NEW): Platform-specific markdown templates
+- `models/config.py`: Added `gemini_thinking_budget`, updated defaults, `temperature=0.0`
+- `core/review_engine.py`: Enhanced LLM response type handling, template selection logic
+
+**Migration Benefits:**
+- Type-safe LLM outputs with automatic validation
+- Cleaner prompts focused on analysis quality
+- Easier to maintain and extend review formats
+- Better cross-platform consistency
+- More space for few-shot examples and reasoning guidance
 
 ### v1.19.1 - Dependency Updates & LangChain v1 Migration
 - Upgraded to LangChain v1.2.0+ (stable v1 API using langchain_core modules)
@@ -398,8 +485,10 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Local Git Mode**: Direct diff analysis without platform APIs (requires Git in container)
 - **AI Provider APIs**: Each provider (Anthropic, Gemini, Ollama) has different auth and rate limiting patterns
 - **Token Management**: Cost optimization through adaptive context windows - longer contexts acceptable for better review quality
-- **Review Formats**: Output must be markdown-compatible for GitLab/GitHub display
-- **Comment Synthesis**: Uses fast models to reduce token costs while maintaining context awareness
+- **Review Formats**: Output is markdown rendered from structured `CodeReview` Pydantic models via Jinja2 templates (v2.0+)
+- **Structured Output**: Main reviews use `with_structured_output(CodeReview)` for type-safe LLM responses (v2.0+)
+- **Comment Synthesis**: Uses fast models (Gemini 3 Flash Preview, Claude Haiku 4.5) to reduce token costs while maintaining context awareness
+- **Template System**: Platform-specific templates (`remote_review.md.j2` for GitLab/GitHub, `local_review.md.j2` for terminal)
 
 ## Special Cases & Edge Handling
 
@@ -412,3 +501,7 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **HTTP operations**: Use `httpx` exclusively for all HTTP operations (sync and async) - no aiohttp
 - **Context loading**: Remote URL fetching happens at startup (not cached) - synchronous is acceptable
 - **Comment filtering**: System notes, bot comments, and non-author responses filtered from synthesis
+- **Structured Output Fallback** (v2.0): Ollama and some models don't support `with_structured_output()` - automatic fallback to `StrOutputParser` with legacy format instructions
+- **Template Packaging** (v2.0): Jinja2 templates must be explicitly included in wheel via `pyproject.toml` `force-include` - `PackageLoader` ensures compatibility with all installation methods
+- **LLM Response Types** (v2.0): Always handle `CodeReview`, `dict`, `str`, and `None` - providers may return unexpected types on errors
+- **Legacy Review Detection** (v2.0): Reviews from fallback path (StrOutputParser) bypass templating - detected by empty `file_reviews` and specific `overall_assessment` value

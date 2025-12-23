@@ -245,7 +245,7 @@ The tool uses a **two-phase approach** to incorporate previous reviews and avoid
 
 **Phase 1 - Synthesis (automatic):**
 - Fetches **ALL** comments and reviews (including resolved ones)
-- Uses a fast model (e.g., `gemini-2.5-flash`) to synthesize key insights
+- Uses a fast model (e.g., `gemini-3-flash-preview`) to synthesize key insights
 - Identifies author corrections to previous AI reviews
 - Generates concise summary (<500 words)
 
@@ -266,8 +266,8 @@ enable_review_context: true
 enable_review_synthesis: true
 
 # Custom synthesis model (optional)
-synthesis_model: "gemini-2.5-flash"  # Default for Gemini
-# synthesis_model: "claude-3-5-haiku-20241022"  # For Anthropic
+synthesis_model: "gemini-3-flash-preview"  # Default for Gemini
+# synthesis_model: "claude-haiku-4-5"  # For Anthropic
 # synthesis_model: "gpt-4o-mini"  # For OpenAI
 ```
 
@@ -343,7 +343,7 @@ ai-generate-context . --provider ollama
 
 **Division of responsibilities:**
 
-**AI (Cursor + Claude-Sonnet-4)**:
+**AI (Cursor + Claude-Sonnet-4.5)**:
 - 🔧 Initial code prototyping
 - 📝 Generation of examples and test cases
 - 🐛 Assistance in debugging and error resolution

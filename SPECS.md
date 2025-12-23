@@ -80,9 +80,12 @@ patterns with high-level feedback that complements static analysis tools.
 **Context Integration**: Implemented feature to read project documentation (`.ai_review/project.md`)
 to provide contextually relevant reviews that align with project-specific practices and conventions.
 
-**Structured Output**: Generates markdown reviews with multiple formats:
-- **Full Format**: Collapsible sections with MR summaries for remote/CI workflows
+**Structured Output** (v2.0): Generates type-safe reviews using **Pydantic models** and **Jinja2 templates**:
+- **Pydantic Models**: `CodeReview`, `FileReview`, `ReviewComment` with LLM validation
+- **Template Rendering**: Platform-specific Jinja2 templates for markdown generation
+- **Full Format**: Collapsible sections with MR summaries for remote/CI workflows (GitLab/GitHub)
 - **Local Format**: Terminal-friendly simplified markdown for local development
+- **Separation of Concerns**: Data structure (Pydantic) vs presentation (Jinja2)
 File-by-file analysis, actionable suggestions, and executive summaries
 suitable for both technical and non-technical stakeholders across all workflows.
 
@@ -98,7 +101,8 @@ This provides immediate feedback to assist human reviewers without replacing the
 
 ### Technical Implementation
 
-Built with Python 3.12+, LangChain for AI provider abstraction, GitPython for local Git operations, and modern
+Built with Python 3.12+, LangChain for AI provider abstraction with **structured output** (v2.0), 
+**Jinja2 templates** for markdown rendering, GitPython for local Git operations, and modern
 development tooling (uv, ruff, mypy). Supports three deployment modes:
 - **Local Development**: Ollama + Local Git analysis (no external dependencies)
 - **Remote Terminal**: Cloud providers for analyzing remote MRs/PRs
@@ -146,11 +150,14 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 ### FR-002: AI Code Review (Implemented)
 
 - ✅ Generate comprehensive code reviews using AI models
+- ✅ **Structured Output (v2.0)**: Type-safe Pydantic models with `with_structured_output()`
+- ✅ **Jinja2 Templates (v2.0)**: Platform-specific markdown rendering
 - ✅ Focus on high-level feedback: logic, correctness, security, performance, architecture
 - ✅ Ignore trivial formatting/linting issues
 - ✅ Provide actionable suggestions with code snippets
 - ✅ Support multiple AI providers (Gemini production, Ollama local)
 - ✅ Structured markdown output with collapsible sections
+- ✅ **Optimized Prompts (v2.0)**: Removed format instructions, focus on CoT reasoning
 
 ### FR-003: MR Summary Generation (Implemented)
 
@@ -194,10 +201,10 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 
 ### FR-006: Multi-Provider AI Support (Implemented)
 
-**Currently Implemented:**
-- **Local Development**: Ollama with qwen2.5-coder:7b (local development only, cost-free)
-- **Production Default**: Google Gemini (gemini-3-pro-preview)
-- **High-Quality Alternative**: Anthropic Claude (claude-sonnet-4-20250514)
+**Currently Implemented (v2.0 Models):**
+- **Local Development**: Ollama with qwen2.5-coder:14b (same for main and synthesis to avoid loading two models)
+- **Production Default**: Google Gemini 3 Pro Preview (main), Gemini 3 Flash Preview (synthesis)
+- **High-Quality Alternative**: Anthropic Claude Sonnet 4.5 (main), Claude Haiku 4.5 (synthesis)
 
 **Planned (Not Implemented):**
 - **OpenAI GPT Models**: Future consideration
@@ -267,19 +274,28 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 - ✅ Optional MR Summary section (`include_mr_summary`)
 - ✅ CLI flag support (`--no-mr-summary`)
 
-### FR-010: Customizable Prompt Templates (Partially Implemented)
+### FR-010: Customizable Prompt Templates (Implemented - v2.0)
 
-**Implemented Features:**
+**Implemented Features (v2.0):**
+- ✅ **Jinja2 Template System**: Complete separation of data structure from presentation
+- ✅ **Platform-Specific Templates**: `remote_review.md.j2` (GitLab/GitHub), `local_review.md.j2` (terminal)
+- ✅ **Pydantic Data Models**: Type-safe review structure with `CodeReview`, `FileReview`, `ReviewComment`
+- ✅ **Custom Filters**: `severity_emoji`, `issue_type_emoji`, `risk_emoji` for enhanced formatting
+- ✅ **Template Packaging**: Uses `PackageLoader` with `force-include` for robust distribution
+- ✅ **Cached Environment**: `@functools.cache` for performance optimization
 - ✅ Configurable review output formats (full vs compact)
 - ✅ Optional MR Summary section (`include_mr_summary` configuration)
-- ✅ Template constants for maintainable prompt management
-- ✅ LangChain factory pattern for configuration integration
+- ✅ LangChain structured output integration
 
-**Future Implementation:**
-- Template override system via `.ai_review/templates/` directory
-- Base template inheritance with custom extensions
-- Advanced configurable review focus areas
-- Project-specific guidelines integration
+**Architecture:**
+- **Data Layer**: Pydantic models define review structure
+- **Presentation Layer**: Jinja2 templates render to markdown
+- **Prompt Layer**: Removed format instructions (~2000 tokens saved), focus on reasoning
+
+**Future Enhancements:**
+- User-customizable template overrides via `.ai_review/templates/` directory
+- Base template inheritance for custom extensions
+- Additional custom filters and template helpers
 
 ### FR-011: Content Processing (Implemented)
 
@@ -350,7 +366,7 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 **Advanced Features:**
 - ✅ **Context7 Integration**: Enhanced library documentation via Context7 API
 - ✅ **CI/CD Documentation**: Automatic integration of CI/CD pipeline documentation
-- ✅ **Template Engine**: Configurable output templates with markdown generation
+- ✅ **Template Engine (v2.0)**: Jinja2-based system with Pydantic models for type-safe reviews
 - ✅ **Partial Updates**: Update specific sections without regenerating entire context
 - ✅ **Dry-run Mode**: Test context generation without API calls
 
@@ -470,20 +486,21 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 - **HTTP Clients**: `aiohttp` + `httpx` (async HTTP for better performance)
 - **Platform APIs**: `python-gitlab` (GitLab integration), `PyGithub` (GitHub integration)
 - **Git Operations**: `GitPython` (local Git repository analysis)
-- **LLM Framework**: `langchain` + `langchain-community` (prompt management, LLM abstraction)
+- **LLM Framework**: `langchain` + `langchain-community` (structured output, prompt management, LLM abstraction)
+- **Template Engine**: `jinja2` v3.1+ (markdown rendering from Pydantic models)
 
 **Context Generation Dependencies:**
 - **Environment Management**: `python-dotenv` (environment variable loading)
 - **HTTP Requests**: `requests` (synchronous HTTP for external APIs)
 - **HTML Parsing**: `beautifulsoup4` (CI/CD documentation parsing)
 
-**AI Providers (Implemented):**
-- **Local Development**: `ollama` + `langchain-ollama` (cost-free local LLM)
-- **Production**: `langchain-google-genai` (Gemini integration)
-- **High-Quality Alternative**: `langchain-anthropic` (Claude integration)
+**AI Providers (Implemented - v2.0 Structured Output):**
+- **Local Development**: `ollama` + `langchain-ollama>=1.0.0` (cost-free local LLM)
+- **Production**: `langchain-google-genai>=4.0.0` (Gemini integration with structured output)
+- **High-Quality Alternative**: `langchain-anthropic>=0.3.0` (Claude integration with structured output)
 
 **Configuration & Validation:**
-- **Settings Management**: `pydantic` v2+ + `pydantic-settings` (validation and settings)
+- **Settings Management**: `pydantic` v2.12+ + `pydantic-settings` (validation, settings, structured LLM output)
 - **Logging**: `structlog` (structured logging)
 
 **Development Dependencies:**
@@ -652,7 +669,7 @@ ai-code-review/
 │   │   │   ├── __init__.py
 │   │   │   ├── config.py             # Configuration models with platform auto-detection
 │   │   │   ├── platform.py           # Platform-agnostic data models (GitLab + GitHub + Local)
-│   │   │   └── review.py             # Review data models
+│   │   │   └── review.py             # Review Pydantic models (structured output schemas)
 │   │   ├── core/                     # Core business logic
 │   │   │   ├── __init__.py
 │   │   │   ├── base_platform_client.py   # Abstract platform client interface
@@ -668,7 +685,11 @@ ai-code-review/
 │   │   │   └── anthropic.py          # Anthropic Claude implementation
 │   │   └── utils/                    # Utility functions
 │   │       ├── __init__.py
-│   │       ├── prompts.py            # LangChain prompt templates with multi-format support
+│   │       ├── prompts.py            # LangChain prompts with structured output (v2.0)
+│   │       ├── templates.py          # Jinja2 template engine and filters (v2.0)
+│   │       ├── review_templates/     # Jinja2 markdown templates (v2.0)
+│   │       │   ├── local_review.md.j2   # Terminal-friendly format
+│   │       │   └── remote_review.md.j2  # GitLab/GitHub with collapsible sections
 │   │       ├── exceptions.py         # Custom exceptions
 │   │       ├── platform_exceptions.py   # Platform-specific exceptions
 │   │       └── ssl_utils.py          # SSL certificate utilities
@@ -730,7 +751,7 @@ ai-code-review/
 
 #### Configuration Management
 
-- Pydantic models for type-safe configuration
+- Pydantic models for type-safe configuration and structured LLM output (v2.0)
 - Environment variable loading with validation
 - CLI argument parsing and merging
 - Support for config files (TOML/YAML)
@@ -759,7 +780,8 @@ ai-code-review/
 #### AI Provider Abstraction via LangChain
 
 - LangChain-based unified interface for all AI providers
-- Consistent prompt management using LangChain templates
+- Consistent prompt management using LangChain with structured output (v2.0)
+- Jinja2 template system for markdown rendering (v2.0)
 - Provider-specific configuration through LangChain integrations
 - Easy addition of new providers through LangChain ecosystem
 - Built-in retry logic and error handling from LangChain
@@ -767,7 +789,8 @@ ai-code-review/
 #### Review Engine (Implemented)
 
 - **Core Functionality**: Orchestrates unified review and summary generation using LangChain chains
-- **Prompt Management**: LangChain prompt templates with structured output requirements
+- **Prompt Management (v2.0)**: LangChain with `with_structured_output()` for type-safe responses
+- **Template System (v2.0)**: Jinja2 for platform-specific markdown rendering from Pydantic models
 - **Provider Integration**: Unified interface to Ollama and Gemini providers
 - **Content Processing**: Adaptive context windows and intelligent diff truncation
 - **File Filtering**: Smart exclusion of build artifacts, lockfiles, and generated content
@@ -793,7 +816,8 @@ ai-code-review/
 
 - All core business logic functions
 - Configuration validation
-- Prompt template rendering
+- Structured output chain construction and fallback handling (v2.0)
+- Jinja2 template rendering with custom filters (v2.0)
 - Error handling scenarios
 - Mock all external dependencies (GitLab API, AI APIs)
 
