@@ -887,6 +887,25 @@ class TestReviewModels:
         assert "General Feedback" in markdown
         assert "Overall good quality" in markdown
 
+    def test_review_result_legacy_format_detection(self) -> None:
+        """Test that legacy format (StrOutputParser fallback) is detected and handled."""
+        # Create a review that matches legacy fallback format
+        review = CodeReview(
+            general_feedback="## AI Code Review\n\nThis is a fallback review\n\n### Summary\nAll good",
+            file_reviews=[],  # Empty - indicator of legacy
+            overall_assessment="AI Review Generated",  # Exact marker for legacy
+            priority_issues=[],  # Empty - indicator of legacy
+            minor_suggestions=[],  # Empty - indicator of legacy
+        )
+
+        result = ReviewResult(review=review)
+        markdown = result.to_markdown()
+
+        # Should return raw general_feedback (line 156 coverage)
+        assert markdown == review.general_feedback
+        assert "## AI Code Review" in markdown
+        assert "This is a fallback review" in markdown
+
     def test_code_review_list_limits_enforced(self) -> None:
         """Test that Pydantic max_length limits are enforced on review lists."""
         from pydantic import ValidationError

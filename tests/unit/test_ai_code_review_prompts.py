@@ -6,6 +6,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from ai_code_review.models.config import AIProvider, Config, PlatformProvider
 from ai_code_review.utils.prompts import (
+    create_legacy_review_prompt,
     create_review_chain,
     create_review_prompt,
     create_system_prompt,
@@ -198,3 +199,83 @@ class MockLLM:
     def __call__(self, *args, **kwargs) -> str:
         """Mock LLM call."""
         return "Mock review response"
+
+
+class TestLegacyReviewPrompt:
+    """Test suite for legacy review prompt (fallback for models without structured output)."""
+
+    def test_create_legacy_review_prompt_local_mode(self) -> None:
+        """Test creating legacy prompt for local mode."""
+        prompt = create_legacy_review_prompt(local_mode=True)
+
+        # Should be a ChatPromptTemplate
+        assert isinstance(prompt, ChatPromptTemplate)
+
+        # Should contain format instructions (unlike structured output prompts)
+        prompt_str = str(prompt)
+        assert (
+            "CRITICAL FORMAT REQUIREMENTS" in prompt_str
+            or "## Local Code Review" in prompt_str
+        )
+
+    def test_create_legacy_review_prompt_with_mr_summary(self) -> None:
+        """Test creating legacy prompt with MR summary."""
+        prompt = create_legacy_review_prompt(include_mr_summary=True, local_mode=False)
+
+        assert isinstance(prompt, ChatPromptTemplate)
+        prompt_str = str(prompt)
+
+        # Should contain MR Summary section
+        assert "📋 MR Summary" in prompt_str or "## AI Code Review" in prompt_str
+
+    def test_create_legacy_review_prompt_without_mr_summary(self) -> None:
+        """Test creating legacy prompt without MR summary."""
+        prompt = create_legacy_review_prompt(include_mr_summary=False, local_mode=False)
+
+        assert isinstance(prompt, ChatPromptTemplate)
+        # Should still be valid
+        assert prompt is not None
+
+
+class TestReviewChainCreation:
+    """Test suite for review chain creation with fallback handling."""
+
+    def test_create_review_chain_with_mock_llm_no_structured_output(self) -> None:
+        """Test create_review_chain fallback when LLM doesn't support structured output."""
+        from unittest.mock import Mock
+
+        # Create a mock LLM that doesn't have with_structured_output
+        mock_llm = Mock()
+        # Remove the method to simulate unsupported models
+        del mock_llm.with_structured_output
+
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OLLAMA,
+            ai_model="test-model",
+        )
+
+        # Should fall back to StrOutputParser
+        chain = create_review_chain(mock_llm, config)
+
+        # Should return a valid chain (even if it's the fallback)
+        assert chain is not None
+
+    def test_create_review_chain_with_not_implemented_error(self) -> None:
+        """Test create_review_chain when with_structured_output raises NotImplementedError."""
+        from unittest.mock import Mock
+
+        mock_llm = Mock()
+        mock_llm.with_structured_output.side_effect = NotImplementedError(
+            "Structured output not supported"
+        )
+
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OLLAMA,
+            ai_model="test-model",
+        )
+
+        # Should fall back to StrOutputParser without error
+        chain = create_review_chain(mock_llm, config)
+        assert chain is not None
