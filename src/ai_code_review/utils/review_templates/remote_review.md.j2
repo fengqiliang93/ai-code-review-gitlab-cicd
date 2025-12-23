@@ -28,7 +28,7 @@
 <summary><strong>📄 `{{ file_review.file_path | e }}`</strong> - {{ file_review.summary | e }}</summary>
 
 {% for comment in file_review.comments %}
-- {{ comment.severity | severity_emoji }} **[{{ comment.issue_type | title }}]** {{ comment.description | e }}
+- **{{ comment.severity | title }}** [{{ comment.issue_type | title }}]: {{ comment.description | e }}
 {% if comment.suggestion %}
   - *Suggestion:* {{ comment.suggestion | e }}
 {% endif %}
@@ -60,12 +60,12 @@
 {% if review.priority_issues %}
 - **Priority Issues:**
 {% for issue in review.priority_issues %}
-  - ⚠️ {{ issue | e }}
+  - {{ issue | e }}
 {% endfor %}
 {% endif %}
 {% if review.minor_suggestions %}
 - **Minor Suggestions:**
 {% for suggestion in review.minor_suggestions %}
-  - 💡 {{ suggestion | e }}
+  - {{ suggestion | e }}
 {% endfor %}
 {% endif %}

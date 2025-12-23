@@ -44,40 +44,9 @@ def _get_or_create_environment() -> Environment:
     )
 
     # Register custom filters
-    env.filters["severity_emoji"] = _severity_emoji
-    env.filters["issue_type_emoji"] = _issue_type_emoji
     env.filters["risk_emoji"] = _risk_emoji
 
     return env
-
-
-def _severity_emoji(severity: str) -> str:
-    """Convert severity to emoji."""
-    mapping = {
-        "critical": "🚨",
-        "major": "⚠️",
-        "minor": "💡",
-        "suggestion": "✨",
-    }
-    return mapping.get(severity, "")
-
-
-def _issue_type_emoji(issue_type: str) -> str:
-    """Convert issue type to emoji."""
-    mapping = {
-        "bug": "🐛",
-        "security": "🔒",
-        "performance": "⚡",
-        "logic": "🧠",
-        "style": "🎨",
-        "documentation": "📝",
-        "testing": "🧪",
-        "architecture": "🏗️",
-        "naming": "📛",
-        "complexity": "🌀",
-        "other": "📌",
-    }
-    return mapping.get(issue_type, "📌")
 
 
 def _risk_emoji(risk_level: str) -> str:

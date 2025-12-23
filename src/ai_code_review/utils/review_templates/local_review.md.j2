@@ -10,7 +10,7 @@
 {% for file_review in review.file_reviews %}
 **📄 `{{ file_review.file_path | e }}`** - {{ file_review.summary | e }}
 {% for comment in file_review.comments %}
-- {{ comment.severity | severity_emoji }} **{{ comment.issue_type | title }}:** {{ comment.description | e }}
+- **{{ comment.severity | title }}** [{{ comment.issue_type | title }}]: {{ comment.description | e }}
 {% if comment.suggestion %}
   - Suggestion: {{ comment.suggestion | e }}
 {% endif %}

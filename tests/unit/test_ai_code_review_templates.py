@@ -26,8 +26,7 @@ class TestGetOrCreateEnvironment:
         """Test that custom filters are registered."""
         env = _get_or_create_environment()
 
-        assert "severity_emoji" in env.filters
-        assert "issue_type_emoji" in env.filters
+        # Only risk_emoji is used (for MR Summary risk level: 🟢🟡🔴)
         assert "risk_emoji" in env.filters
 
     def test_environment_config(self) -> None:
