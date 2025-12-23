@@ -208,7 +208,7 @@ _DEFAULT_MODELS = {
 # Default synthesis models (fast/cheap variants for preprocessing)
 _DEFAULT_SYNTHESIS_MODELS = {
     AIProvider.OLLAMA: "qwen2.5-coder:14b",  # Use same model to avoid loading two models in memory
-    AIProvider.GEMINI: "gemini-2.5-flash",
+    AIProvider.GEMINI: "gemini-3-flash-preview",
     AIProvider.ANTHROPIC: "claude-haiku-4-5",
     AIProvider.OPENAI: "gpt-4o-mini",
 }

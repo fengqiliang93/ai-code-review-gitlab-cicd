@@ -1215,7 +1215,7 @@ The tool automatically learns from previous reviews to avoid repeating suggestio
 
 **Phase 1 - Synthesis (Automatic):**
 1. Fetches **ALL** previous reviews and comments (including resolved ones)
-2. Uses a fast, cheap model (e.g., `gemini-2.5-flash`) to synthesize key insights
+2. Uses a fast, cheap model (e.g., `gemini-3-flash-preview`) to synthesize key insights
 3. Prioritizes author responses to previous AI reviews (**CRITICAL**)
 4. Generates a concise summary (<500 words)
 
@@ -1246,7 +1246,7 @@ enable_review_synthesis: true    # Use fast model for synthesis
 
 ```yaml
 # Override default synthesis model (auto-selected per provider)
-synthesis_model: gemini-2.5-flash         # For Gemini
+synthesis_model: gemini-3-flash-preview   # For Gemini
 # synthesis_model: claude-haiku-4-5  # For Anthropic
 # synthesis_model: gpt-4o-mini              # For OpenAI
 
@@ -1265,7 +1265,7 @@ export ENABLE_REVIEW_CONTEXT=true
 export ENABLE_REVIEW_SYNTHESIS=true
 
 # Custom synthesis model
-export SYNTHESIS_MODEL=gemini-2.5-flash
+export SYNTHESIS_MODEL=gemini-3-flash-preview
 export SYNTHESIS_MAX_TOKENS=2000
 
 # Limit comments fetched (performance optimization)
@@ -1288,7 +1288,7 @@ The tool automatically selects fast/cheap models for synthesis based on your AI 
 
 | Provider   | Main Model (Example)        | Synthesis Model (Default)    | Cost Ratio |
 |------------|----------------------------|------------------------------|------------|
-| Gemini     | gemini-3-pro-preview       | gemini-2.5-flash            | ~1/10      |
+| Gemini     | gemini-3-pro-preview       | gemini-3-flash-preview      | ~1/10      |
 | Anthropic  | claude-sonnet-4-5          | claude-haiku-4-5            | ~1/5       |
 | OpenAI     | gpt-4                      | gpt-4o-mini                 | ~1/15      |
 | Ollama     | qwen2.5-coder:14b          | qwen2.5-coder:14b (same)    | N/A        |
