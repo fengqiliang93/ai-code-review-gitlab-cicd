@@ -18,7 +18,7 @@ def test_config() -> Config:
     return Config(
         gitlab_token="test_token",
         ai_provider=AIProvider.ANTHROPIC,
-        ai_model="claude-sonnet-4-20250514",
+        ai_model="claude-sonnet-4-5",
         ai_api_key="test_api_key",
     )
 
@@ -42,7 +42,7 @@ class TestAnthropicProvider:
         provider = AnthropicProvider(test_config)
 
         assert provider.config == test_config
-        assert provider.model_name == "claude-sonnet-4-20250514"
+        assert provider.model_name == "claude-sonnet-4-5"
         assert provider.provider_name == "anthropic"
         assert provider._client is None
 
@@ -59,7 +59,7 @@ class TestAnthropicProvider:
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.ANTHROPIC,
-                ai_model="claude-sonnet-4-20250514",
+                ai_model="claude-sonnet-4-5",
                 ai_api_key="   ",  # Whitespace only
             )
 
@@ -89,9 +89,9 @@ class TestAnthropicProvider:
 
         assert client == mock_client
         mock_chat.assert_called_once_with(
-            model_name="claude-sonnet-4-20250514",
+            model_name="claude-sonnet-4-5",
             api_key=SecretStr("test_api_key"),
-            temperature=0.1,
+            temperature=0.0,
             max_tokens_to_sample=8000,
             timeout=test_config.llm_timeout,
             max_retries=test_config.llm_max_retries,
@@ -224,7 +224,7 @@ class TestAnthropicProvider:
         expected = {
             "status": "healthy",
             "dry_run": True,
-            "model": "claude-sonnet-4-20250514",
+            "model": "claude-sonnet-4-5",
             "provider": "anthropic",
         }
         assert result == expected
@@ -243,7 +243,7 @@ class TestAnthropicProvider:
         # Verify the expected response structure
         assert result["status"] == "healthy"
         assert result["api_key_configured"] is True
-        assert result["model"] == "claude-sonnet-4-20250514"
+        assert result["model"] == "claude-sonnet-4-5"
         assert result["provider"] == "anthropic"
         assert "note" in result  # Informational message about validation
 

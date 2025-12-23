@@ -17,7 +17,7 @@ def test_config() -> Config:
     return Config(
         gitlab_token="test_token",
         ai_provider=AIProvider.OLLAMA,
-        ai_model="qwen2.5-coder:7b",
+        ai_model="qwen2.5-coder:14b",
         ollama_base_url="http://localhost:11434",
     )
 
@@ -28,7 +28,7 @@ def dry_run_config() -> Config:
     return Config(
         gitlab_token="test_token",
         ai_provider=AIProvider.OLLAMA,
-        ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+        ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
         dry_run=True,
     )
 
@@ -41,7 +41,7 @@ class TestOllamaProvider:
         provider = OllamaProvider(test_config)
 
         assert provider.config == test_config
-        assert provider.model_name == "qwen2.5-coder:7b"
+        assert provider.model_name == "qwen2.5-coder:14b"
         assert provider.provider_name == "ollama"
         assert provider._client is None
 
@@ -67,7 +67,7 @@ class TestOllamaProvider:
             _ = provider.client
 
             mock_chat.assert_called_once_with(
-                model="qwen2.5-coder:7b",
+                model="qwen2.5-coder:14b",
                 base_url="http://localhost:11434",
                 temperature=test_config.temperature,
                 num_predict=test_config.max_tokens,
@@ -87,7 +87,7 @@ class TestOllamaProvider:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "models": [{"name": "qwen2.5-coder:7b"}, {"name": "llama2:latest"}]
+            "models": [{"name": "qwen2.5-coder:14b"}, {"name": "llama2:latest"}]
         }
 
         with patch("httpx.get", return_value=mock_response):
@@ -102,13 +102,13 @@ class TestOllamaProvider:
 
     def test_is_available_case_insensitive(self, test_config: Config) -> None:
         """Test is_available with case differences."""
-        test_config.ai_model = "qwen2.5-coder:7b"  # lowercase
+        test_config.ai_model = "qwen2.5-coder:14b"  # lowercase
         provider = OllamaProvider(test_config)
 
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "models": [{"name": "qwen2.5-coder:7B"}]  # uppercase B
+            "models": [{"name": "qwen2.5-coder:14B"}]  # uppercase B
         }
 
         with patch("httpx.get", return_value=mock_response):
@@ -122,7 +122,9 @@ class TestOllamaProvider:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "models": [{"name": "qwen2.5-coder:7B"}]  # only 7B available
+            "models": [
+                {"name": "qwen2.5-coder:7B"}
+            ]  # only 7B available (different from default 14B)
         }
 
         with patch("httpx.get", return_value=mock_response):
@@ -147,7 +149,7 @@ class TestOllamaProvider:
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "models": [{"name": "qwen2.5-coder:7b"}, {"name": "llama2:latest"}]
+            "models": [{"name": "qwen2.5-coder:14b"}, {"name": "llama2:latest"}]
         }
 
         with patch("httpx.AsyncClient") as mock_client_class:
@@ -160,7 +162,7 @@ class TestOllamaProvider:
             assert result["status"] == "healthy"
             assert result["server_reachable"] is True
             assert result["model_available"] is True
-            assert "qwen2.5-coder:7b" in str(result["available_models"])
+            assert "qwen2.5-coder:14b" in str(result["available_models"])
 
     @pytest.mark.asyncio
     async def test_health_check_server_down(self, test_config: Config) -> None:

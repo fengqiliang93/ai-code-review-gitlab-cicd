@@ -198,7 +198,7 @@ class SkipReviewConfig(BaseModel):
 
 # Default models for each AI provider
 _DEFAULT_MODELS = {
-    AIProvider.OLLAMA: "qwen2.5-coder:7b",
+    AIProvider.OLLAMA: "qwen2.5-coder:14b",
     AIProvider.GEMINI: "gemini-3-pro-preview",
     AIProvider.ANTHROPIC: "claude-sonnet-4-5",
     AIProvider.OPENAI: "gpt-5-mini",  # Default for future OpenAI implementation
@@ -207,7 +207,7 @@ _DEFAULT_MODELS = {
 
 # Default synthesis models (fast/cheap variants for preprocessing)
 _DEFAULT_SYNTHESIS_MODELS = {
-    AIProvider.OLLAMA: "qwen2.5-coder:7b",  # Use same for local
+    AIProvider.OLLAMA: "qwen2.5-coder:14b",  # Use same model to avoid loading two models in memory
     AIProvider.GEMINI: "gemini-2.5-flash",
     AIProvider.ANTHROPIC: "claude-haiku-4-5",
     AIProvider.OPENAI: "gpt-4o-mini",

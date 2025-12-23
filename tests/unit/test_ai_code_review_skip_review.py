@@ -87,7 +87,7 @@ class TestSkipReviewDetection:
         return Config(
             gitlab_token="test-token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirements
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=True,
             skip_review=SkipReviewConfig(enabled=True),
         )
@@ -98,7 +98,7 @@ class TestSkipReviewDetection:
         return Config(
             gitlab_token="test-token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirements
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=True,
             skip_review=SkipReviewConfig(enabled=False),
         )
@@ -399,7 +399,7 @@ class TestSkipReviewIntegration:
         config = Config(
             gitlab_token="test-token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirements
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=True,
             skip_review=SkipReviewConfig(enabled=True),
         )
@@ -448,7 +448,7 @@ class TestSkipReviewCLIFlags:
             "no_skip_detection": True,
             "gitlab_token": "test-token",
             "ai_provider": "ollama",
-            "ai_model": "qwen2.5-coder:7b",
+            "ai_model": "qwen2.5-coder:14b",
             "dry_run": True,
         }
 
@@ -461,7 +461,7 @@ class TestSkipReviewCLIFlags:
         cli_args = {
             "gitlab_token": "test-token",
             "ai_provider": "ollama",
-            "ai_model": "qwen2.5-coder:7b",
+            "ai_model": "qwen2.5-coder:14b",
             "dry_run": True,
         }
 
@@ -495,7 +495,7 @@ class TestDraftPRSkipping:
         config = Config(
             gitlab_token="test-token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=True,
             skip_review=SkipReviewConfig(enabled=True, skip_draft_prs=True),
         )
@@ -529,7 +529,7 @@ class TestDraftPRSkipping:
         config = Config(
             gitlab_token="test-token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=True,
             skip_review=SkipReviewConfig(
                 enabled=True, skip_draft_prs=False
@@ -565,7 +565,7 @@ class TestDraftPRSkipping:
         config = Config(
             gitlab_token="test-token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=True,
             skip_review=SkipReviewConfig(enabled=True, skip_draft_prs=True),
         )

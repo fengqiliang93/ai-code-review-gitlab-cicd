@@ -115,7 +115,7 @@ def generate_context(
     This tool supports the same .env file configuration as the main ai-code-review tool.
     Key variables include:
         AI_PROVIDER     AI provider to use (ollama, anthropic, gemini)
-        AI_MODEL        AI model name (e.g., qwen2.5-coder:7b, claude-sonnet-4-20250514)
+        AI_MODEL        AI model name (e.g., qwen2.5-coder:14b, claude-sonnet-4-20250514)
         AI_API_KEY      API key for cloud providers
         OLLAMA_BASE_URL Ollama server URL
 

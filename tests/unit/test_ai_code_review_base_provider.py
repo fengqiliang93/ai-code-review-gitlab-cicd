@@ -80,7 +80,7 @@ class TestBaseAIProvider:
         # With new behavior, get_ai_model() returns default model for provider
         # So validation should pass and return default model
         provider.validate_config()
-        assert provider.model_name == "qwen2.5-coder:7b"  # Default for Ollama
+        assert provider.model_name == "qwen2.5-coder:14b"  # Default for Ollama
 
     def test_validate_config_with_empty_model(self, test_config: Config) -> None:
         """Test config validation with empty model uses default.
@@ -93,7 +93,7 @@ class TestBaseAIProvider:
 
         # Empty string is normalized to None, then uses default
         provider.validate_config()
-        assert provider.model_name == "qwen2.5-coder:7b"  # Default for Ollama
+        assert provider.model_name == "qwen2.5-coder:14b"  # Default for Ollama
 
     def test_model_name_property_with_none(self, test_config: Config) -> None:
         """Test model_name property when model is None returns default."""
@@ -101,7 +101,7 @@ class TestBaseAIProvider:
         provider = MockAIProvider(test_config)
 
         # With new behavior, get_ai_model() returns default model for provider
-        assert provider.model_name == "qwen2.5-coder:7b"  # Default for Ollama
+        assert provider.model_name == "qwen2.5-coder:14b"  # Default for Ollama
 
     def test_empty_model_normalized_during_construction(self) -> None:
         """Test that empty string is normalized to None during Config construction."""
@@ -115,4 +115,4 @@ class TestBaseAIProvider:
         # Empty string should be normalized to None by validator
         assert config.ai_model is None
         # get_ai_model() should return provider's default
-        assert config.get_ai_model() == "qwen2.5-coder:7b"
+        assert config.get_ai_model() == "qwen2.5-coder:14b"

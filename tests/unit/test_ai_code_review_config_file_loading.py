@@ -41,7 +41,7 @@ class TestConfigFileLoading:
 
             config_data = {
                 "ai_provider": "ollama",
-                "ai_model": "qwen2.5-coder:7b",
+                "ai_model": "qwen2.5-coder:14b",
                 "platform_provider": "gitlab",  # Use gitlab instead of local (no git repo required)
                 "log_level": "DEBUG",
             }
@@ -54,7 +54,7 @@ class TestConfigFileLoading:
                 config = Config.from_cli_args({})
 
                 assert config.ai_provider == AIProvider.OLLAMA
-                assert config.ai_model == "qwen2.5-coder:7b"
+                assert config.ai_model == "qwen2.5-coder:14b"
                 assert config.platform_provider == PlatformProvider.GITLAB
                 assert config.log_level == "DEBUG"
             finally:

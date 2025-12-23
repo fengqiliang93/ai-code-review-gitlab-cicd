@@ -84,7 +84,7 @@ dependencies = ["click"]
             assert result.project_name == project_path.name
             assert len(result.context_content) > 0
             assert result.ai_provider == "ollama"
-            assert result.ai_model == "qwen2.5-coder:7b"
+            assert result.ai_model == "qwen2.5-coder:14b"
 
             # Verify content structure
             assert "# Project Context for AI Code Review" in result.context_content

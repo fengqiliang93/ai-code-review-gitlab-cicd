@@ -21,7 +21,7 @@ class TestContextResult:
             context_content="# Test Context\nThis is test content",
             generation_timestamp="2024-01-01T12:00:00",
             ai_provider="ollama",
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         assert result.project_path == Path("/test/project")
@@ -29,7 +29,7 @@ class TestContextResult:
         assert result.context_content == "# Test Context\nThis is test content"
         assert result.generation_timestamp == "2024-01-01T12:00:00"
         assert result.ai_provider == "ollama"
-        assert result.ai_model == "qwen2.5-coder:7b"
+        assert result.ai_model == "qwen2.5-coder:14b"
 
     def test_context_result_create_classmethod(self) -> None:
         """Test ContextResult.create class method."""

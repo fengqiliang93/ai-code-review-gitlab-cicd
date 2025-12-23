@@ -52,7 +52,7 @@ Review your **local Git changes** before committing. No platform tokens required
 ```bash
 # Install and start Ollama
 ollama serve
-ollama pull qwen2.5-coder:7b
+ollama pull qwen2.5-coder:14b
 
 # Review from any git repository
 cd your-git-project
@@ -409,7 +409,7 @@ exclude_patterns:
 # .ai_review/config.yml - Local development setup
 platform_provider: local
 ai_provider: ollama
-ai_model: qwen2.5-coder:7b
+ai_model: qwen2.5-coder:14b
 ollama_base_url: http://localhost:11434
 target_branch: main
 log_level: INFO
@@ -1291,7 +1291,7 @@ The tool automatically selects fast/cheap models for synthesis based on your AI 
 | Gemini     | gemini-3-pro-preview       | gemini-2.5-flash            | ~1/10      |
 | Anthropic  | claude-sonnet-4-5          | claude-haiku-4-5            | ~1/5       |
 | OpenAI     | gpt-4                      | gpt-4o-mini                 | ~1/15      |
-| Ollama     | qwen2.5-coder:7b           | qwen2.5-coder:7b (same)     | N/A        |
+| Ollama     | qwen2.5-coder:14b          | qwen2.5-coder:14b (same)    | N/A        |
 
 #### When It Activates
 
@@ -1635,7 +1635,7 @@ ai-code-review --health-check
 
 # For Ollama: Make sure server is running
 ollama serve
-ollama pull qwen2.5-coder:7b
+ollama pull qwen2.5-coder:14b
 ```
 
 #### "MR not found"

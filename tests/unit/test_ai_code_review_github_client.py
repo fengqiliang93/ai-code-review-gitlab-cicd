@@ -27,7 +27,7 @@ def test_config(monkeypatch) -> Config:
         github_token="ghp_test_token",
         github_url="https://api.github.com",
         ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-        ai_model="qwen2.5-coder:7b",
+        ai_model="qwen2.5-coder:14b",
         dry_run=False,
     )
 
@@ -39,7 +39,7 @@ def dry_run_config() -> Config:
         platform_provider=PlatformProvider.GITHUB,
         github_token="ghp_test_token",
         ai_provider=AIProvider.OLLAMA,
-        ai_model="qwen2.5-coder:7b",
+        ai_model="qwen2.5-coder:14b",
         dry_run=True,
     )
 

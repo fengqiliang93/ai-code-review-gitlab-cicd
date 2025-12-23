@@ -84,14 +84,14 @@ class TestConfig:
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
         )
 
         assert config.gitlab_token.get_secret_value() == "test_token"
         assert config.gitlab_url == "https://gitlab.com"
         assert config.platform_provider == PlatformProvider.GITLAB  # Default
         assert config.ai_provider == AIProvider.OLLAMA
-        assert config.ai_model == "qwen2.5-coder:7b"  # Specified model for Ollama
+        assert config.ai_model == "qwen2.5-coder:14b"  # Specified model for Ollama
         # API key may be set from environment, that's fine for Ollama
 
     def test_config_custom_values(self) -> None:
@@ -138,7 +138,7 @@ class TestConfig:
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
             temperature=0.5,
             max_tokens=2048,
         )
@@ -154,11 +154,11 @@ class TestConfig:
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
         assert config.dry_run is False
         # Test default values for new fields
-        assert config.temperature == 0.1
+        assert config.temperature == 0.0
         assert config.max_tokens == 8000
 
     @pytest.mark.allow_env_file
@@ -216,7 +216,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
             gitlab_url="https://gitlab.example.com",
             ollama_base_url="http://localhost:11434",
         )
@@ -228,7 +228,7 @@ DRY_RUN=true
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-                ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+                ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
                 gitlab_url="not-a-url",
             )
 
@@ -236,7 +236,7 @@ DRY_RUN=true
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-                ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+                ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
                 ollama_base_url="ftp://invalid",
             )
 
@@ -285,29 +285,29 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Changed to valid Ollama model
+            ai_model="qwen2.5-coder:14b",  # Changed to valid Ollama model
         )
-        assert config.ai_model == "qwen2.5-coder:7b"
+        assert config.ai_model == "qwen2.5-coder:14b"
 
         config2 = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model=" qwen2.5-coder:7b ",
+            ai_model=" qwen2.5-coder:14b ",
         )
-        assert config2.ai_model == "qwen2.5-coder:7b"  # Should be trimmed
+        assert config2.ai_model == "qwen2.5-coder:14b"  # Should be trimmed
 
         # Empty strings are normalized to None (use provider's default)
         config_empty = Config(
             gitlab_token="test_token", ai_provider=AIProvider.OLLAMA, ai_model=""
         )
         assert config_empty.ai_model is None
-        assert config_empty.get_ai_model() == "qwen2.5-coder:7b"  # Default for Ollama
+        assert config_empty.get_ai_model() == "qwen2.5-coder:14b"  # Default for Ollama
 
         config_spaces = Config(
             gitlab_token="test_token", ai_provider=AIProvider.OLLAMA, ai_model="   "
         )
         assert config_spaces.ai_model is None
-        assert config_spaces.get_ai_model() == "qwen2.5-coder:7b"  # Default for Ollama
+        assert config_spaces.get_ai_model() == "qwen2.5-coder:14b"  # Default for Ollama
 
         # Model names with invalid characters should raise ValueError
 
@@ -332,7 +332,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
             log_level="debug",
         )
         assert config.log_level == "DEBUG"
@@ -340,7 +340,7 @@ DRY_RUN=true
         config2 = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
             log_level="INFO",
         )
         assert config2.log_level == "INFO"
@@ -350,7 +350,7 @@ DRY_RUN=true
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.OLLAMA,
-                ai_model="qwen2.5-coder:7b",
+                ai_model="qwen2.5-coder:14b",
                 log_level="INVALID",
             )
 
@@ -370,7 +370,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
         assert not config.is_ci_mode()
 
@@ -378,7 +378,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             ci_project_path="group/project",
         )
         assert not config.is_ci_mode()
@@ -387,7 +387,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
             ci_project_path="group/project",
             ci_merge_request_iid=123,
         )
@@ -409,7 +409,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
             gitlab_url="https://gitlab.com",
             ci_project_path="group/ci-project",
             ci_merge_request_iid=456,
@@ -434,7 +434,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         assert config.platform_provider == PlatformProvider.GITLAB
@@ -452,7 +452,7 @@ DRY_RUN=true
         config = Config(
             github_token="ghp_test",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         assert config.platform_provider == PlatformProvider.GITHUB
@@ -469,7 +469,7 @@ DRY_RUN=true
         config = Config(
             github_token="ghp_test",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         assert config.platform_provider == PlatformProvider.GITHUB
@@ -486,7 +486,7 @@ DRY_RUN=true
             platform_provider=PlatformProvider.GITLAB,  # Explicit override
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         assert config.platform_provider == PlatformProvider.GITLAB
@@ -501,7 +501,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         assert config.platform_provider == PlatformProvider.GITLAB
@@ -519,7 +519,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",  # Provide GitLab token for fallback
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         # Should fallback to GitLab since no usable GitHub data
@@ -542,7 +542,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
-            ai_model="qwen2.5-coder:7b",  # Specify appropriate model for Ollama
+            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
             gitlab_url="https://gitlab.com",
         )
 
@@ -558,10 +558,10 @@ DRY_RUN=true
         config_ollama = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
         assert config_ollama.ai_provider == AIProvider.OLLAMA
-        assert config_ollama.ai_model == "qwen2.5-coder:7b"
+        assert config_ollama.ai_model == "qwen2.5-coder:14b"
 
         config_gemini = Config(
             gitlab_token="test_token",
@@ -586,7 +586,7 @@ DRY_RUN=true
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.GEMINI,
-                ai_model="qwen2.5-coder:7b",  # Wrong model for Gemini
+                ai_model="qwen2.5-coder:14b",  # Wrong model for Gemini
                 ai_api_key="test_key",
             )
 
@@ -614,7 +614,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
 
         assert config.ssl_verify is True
@@ -627,7 +627,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             ssl_verify=False,
         )
 
@@ -644,7 +644,7 @@ DRY_RUN=true
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.OLLAMA,
-                ai_model="qwen2.5-coder:7b",
+                ai_model="qwen2.5-coder:14b",
                 ssl_cert_path="/path/to/nonexistent/cert.pem",
             )
 
@@ -658,7 +658,7 @@ DRY_RUN=true
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.OLLAMA,
-                ai_model="qwen2.5-coder:7b",
+                ai_model="qwen2.5-coder:14b",
                 ssl_cert_path="",
             )
 
@@ -677,7 +677,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             ssl_cert_path=str(cert_file),
         )
 
@@ -716,7 +716,7 @@ DRY_RUN=true
 
         # Should auto-assign model for Anthropic through get_ai_model()
         assert config.ai_provider == AIProvider.ANTHROPIC
-        assert config.get_ai_model() == "claude-sonnet-4-20250514"
+        assert config.get_ai_model() == "claude-sonnet-4-5"
 
     def test_enable_project_context_defaults_true(
         self, monkeypatch: MonkeyPatch
@@ -727,7 +727,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
         assert config.enable_project_context is True
 
@@ -741,7 +741,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             enable_project_context=False,
         )
         assert config.enable_project_context is False
@@ -751,7 +751,7 @@ DRY_RUN=true
         config2 = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
         assert config2.enable_project_context is False
 
@@ -764,7 +764,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
         assert config.project_context_file == ".ai_review/project.md"
 
@@ -778,7 +778,7 @@ DRY_RUN=true
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             project_context_file="custom/path/context.md",
         )
         assert config.project_context_file == "custom/path/context.md"
@@ -788,7 +788,7 @@ DRY_RUN=true
         config2 = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
         )
         assert config2.project_context_file == "env/context.md"
 

@@ -67,14 +67,14 @@ class TestContextGeneratorCLI:
                         context_content="Mock context content",
                         generation_timestamp="2024-01-01T00:00:00",
                         ai_provider="ollama",
-                        ai_model="qwen2.5-coder:7b",
+                        ai_model="qwen2.5-coder:14b",
                     )
                     mock_builder.generate_context = AsyncMock(return_value=mock_result)
                     mock_builder.get_generation_summary = Mock(
                         return_value={
                             "project_name": "test",
                             "ai_provider": "ollama",
-                            "ai_model": "qwen2.5-coder:7b",
+                            "ai_model": "qwen2.5-coder:14b",
                         }
                     )
                     mock_context_builder_class.return_value = mock_builder
@@ -107,14 +107,14 @@ class TestContextGeneratorCLI:
                         context_content="Mock context content",
                         generation_timestamp="2024-01-01T00:00:00",
                         ai_provider="ollama",
-                        ai_model="qwen2.5-coder:7b",
+                        ai_model="qwen2.5-coder:14b",
                     )
                     mock_builder.generate_context = AsyncMock(return_value=mock_result)
                     mock_builder.get_generation_summary = Mock(
                         return_value={
                             "project_name": "test",
                             "ai_provider": "ollama",
-                            "ai_model": "qwen2.5-coder:7b",
+                            "ai_model": "qwen2.5-coder:14b",
                         }
                     )
                     mock_context_builder_class.return_value = mock_builder
@@ -155,14 +155,14 @@ class TestContextGeneratorCLI:
                         context_content="Mock context content",
                         generation_timestamp="2024-01-01T00:00:00",
                         ai_provider="ollama",
-                        ai_model="qwen2.5-coder:7b",
+                        ai_model="qwen2.5-coder:14b",
                     )
                     mock_builder.generate_context = AsyncMock(return_value=mock_result)
                     mock_builder.get_generation_summary = Mock(
                         return_value={
                             "project_name": "test",
                             "ai_provider": "ollama",
-                            "ai_model": "qwen2.5-coder:7b",
+                            "ai_model": "qwen2.5-coder:14b",
                         }
                     )
                     mock_context_builder_class.return_value = mock_builder
@@ -193,14 +193,14 @@ class TestContextGeneratorCLI:
                         context_content="Mock context content",
                         generation_timestamp="2024-01-01T00:00:00",
                         ai_provider="ollama",
-                        ai_model="qwen2.5-coder:7b",
+                        ai_model="qwen2.5-coder:14b",
                     )
                     mock_builder.generate_context = AsyncMock(return_value=mock_result)
                     mock_builder.get_generation_summary = Mock(
                         return_value={
                             "project_name": "test",
                             "ai_provider": "ollama",
-                            "ai_model": "qwen2.5-coder:7b",
+                            "ai_model": "qwen2.5-coder:14b",
                         }
                     )
                     mock_context_builder_class.return_value = mock_builder
@@ -216,7 +216,7 @@ class TestContextGeneratorCLI:
                             "--provider",
                             "ollama",
                             "--model",
-                            "qwen2.5-coder:7b",
+                            "qwen2.5-coder:14b",
                             "--ollama-url",
                             "http://localhost:11434",
                             "--dry-run",
@@ -268,14 +268,14 @@ class TestContextGeneratorCLI:
                         context_content="Mock context content",
                         generation_timestamp="2024-01-01T00:00:00",
                         ai_provider="ollama",
-                        ai_model="qwen2.5-coder:7b",
+                        ai_model="qwen2.5-coder:14b",
                     )
                     mock_builder.generate_context = AsyncMock(return_value=mock_result)
                     mock_builder.get_generation_summary = Mock(
                         return_value={
                             "project_name": "test",
                             "ai_provider": "ollama",
-                            "ai_model": "qwen2.5-coder:7b",
+                            "ai_model": "qwen2.5-coder:14b",
                         }
                     )
                     mock_context_builder_class.return_value = mock_builder
@@ -291,7 +291,7 @@ class TestContextGeneratorCLI:
                             "--provider",
                             "ollama",
                             "--model",
-                            "qwen2.5-coder:7b",
+                            "qwen2.5-coder:14b",
                             "--ollama-url",
                             "http://localhost:11434",
                             "--dry-run",

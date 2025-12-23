@@ -32,7 +32,7 @@ class TestReviewEngine:
         return Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=False,
         )
 
@@ -42,7 +42,7 @@ class TestReviewEngine:
         return Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             dry_run=True,
         )
 
@@ -595,7 +595,7 @@ AI generated review feedback for test purposes. The code changes appear well-str
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             enable_project_context=True,
         )
 
@@ -618,7 +618,7 @@ AI generated review feedback for test purposes. The code changes appear well-str
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             enable_project_context=False,
         )
 
@@ -642,7 +642,7 @@ AI generated review feedback for test purposes. The code changes appear well-str
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             enable_project_context=True,
             language_hint="Python",
         )
@@ -678,7 +678,7 @@ AI generated review feedback for test purposes. The code changes appear well-str
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             project_context_file=context_path,
         )
 

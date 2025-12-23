@@ -64,7 +64,7 @@ class TestConfigFromCliArgs:
         config = Config.from_cli_args(cli_args)
 
         assert config.ai_provider == AIProvider.OLLAMA
-        assert config.ai_model == "qwen2.5-coder:7b"  # Default Ollama model
+        assert config.ai_model == "qwen2.5-coder:14b"  # Default Ollama model
 
     def test_provider_with_model_overrides_default(self) -> None:
         """Test --provider and --model both specified uses custom model."""

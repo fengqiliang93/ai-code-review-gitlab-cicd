@@ -30,7 +30,7 @@ def test_config(monkeypatch) -> Config:
         gitlab_token="test_token",
         gitlab_url="https://test-gitlab.com",
         ai_provider=AIProvider.OLLAMA,
-        ai_model="qwen2.5-coder:7b",
+        ai_model="qwen2.5-coder:14b",
     )
 
 
@@ -43,7 +43,7 @@ def dry_run_config() -> Config:
         gitlab_token="test_token",
         gitlab_url="https://test-gitlab.com",
         ai_provider=AIProvider.OLLAMA,
-        ai_model="qwen2.5-coder:7b",
+        ai_model="qwen2.5-coder:14b",
         dry_run=True,
     )
 
@@ -79,7 +79,7 @@ class TestGitLabClient:
             gitlab_token="test_token",
             gitlab_url="https://test-gitlab.com",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             ssl_verify=False,
         )
         client = GitLabClient(config)
@@ -107,7 +107,7 @@ class TestGitLabClient:
             gitlab_token="test_token",
             gitlab_url="https://test-gitlab.com",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             ssl_cert_path=str(cert_file),
         )
         client = GitLabClient(config)
@@ -130,7 +130,7 @@ class TestGitLabClient:
             gitlab_token="test_token",
             gitlab_url="https://test-gitlab.com",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             ssl_cert_url="https://internal-ca.com/cert.crt",
             ssl_cert_cache_dir=str(tmp_path / "ssl_cache"),
             dry_run=True,  # Use dry run to avoid complex mocking
@@ -170,7 +170,7 @@ class TestGitLabClient:
             gitlab_token="test_token",
             gitlab_url="https://test-gitlab.com",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:7b",
+            ai_model="qwen2.5-coder:14b",
             ssl_cert_url="https://internal-ca.com/cert.crt",
             ssl_verify=False,  # Fallback value
             ssl_cert_cache_dir=str(tmp_path / "ssl_cache"),

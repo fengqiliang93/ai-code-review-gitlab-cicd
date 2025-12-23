@@ -90,7 +90,7 @@ class TestGeminiProvider:
         mock_chat.assert_called_once_with(
             model="gemini-2.5-pro",
             google_api_key=test_config.ai_api_key,  # Pass SecretStr directly
-            temperature=0.1,
+            temperature=0.0,
             max_tokens=8000,
             timeout=test_config.llm_timeout,
             max_retries=test_config.llm_max_retries,
