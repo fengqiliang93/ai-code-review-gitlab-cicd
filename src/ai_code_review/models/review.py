@@ -52,6 +52,7 @@ class FileReview(BaseModel):
     questions: list[str] = Field(
         default_factory=list,
         description="Clarifying questions about the code changes in this file",
+        max_length=8,  # Hard limit: keeps questions focused and relevant
     )
 
 
@@ -66,10 +67,12 @@ class CodeReview(BaseModel):
     key_changes: list[str] = Field(
         default_factory=list,
         description="List of 2-4 most important changes in this MR/PR",
+        max_length=6,  # Hard limit: allows 4 + buffer of 2
     )
     modules_affected: list[str] = Field(
         default_factory=list,
         description="List of modules, components, or areas affected by these changes",
+        max_length=10,  # Hard limit: reasonable max for affected modules
     )
     risk_level: Literal["low", "medium", "high"] = Field(
         default="medium",
@@ -94,11 +97,13 @@ class CodeReview(BaseModel):
     )
     priority_issues: list[str] = Field(
         default_factory=list,
-        description="Critical issues that MUST be addressed before merge (max 5 items)",
+        description="Critical issues that MUST be addressed before merge (maximum 8 items, prioritize by impact)",
+        max_length=10,  # Hard limit: allows 8 + buffer of 2
     )
     minor_suggestions: list[str] = Field(
         default_factory=list,
-        description="Optional improvements and nice-to-haves (max 5 items)",
+        description="Optional improvements and nice-to-haves (maximum 8 items, prioritize most impactful)",
+        max_length=12,  # Hard limit: allows 8 + buffer of 4
     )
 
 

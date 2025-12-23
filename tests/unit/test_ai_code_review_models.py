@@ -887,6 +887,85 @@ class TestReviewModels:
         assert "General Feedback" in markdown
         assert "Overall good quality" in markdown
 
+    def test_code_review_list_limits_enforced(self) -> None:
+        """Test that Pydantic max_length limits are enforced on review lists."""
+        from pydantic import ValidationError
+
+        # Test priority_issues limit (max 10)
+        with pytest.raises(ValidationError) as exc_info:
+            CodeReview(
+                general_feedback="Test feedback",
+                overall_assessment="Test assessment",
+                priority_issues=[f"Issue {i}" for i in range(11)],  # 11 items > max 10
+            )
+        assert "priority_issues" in str(exc_info.value)
+
+        # Test minor_suggestions limit (max 12)
+        with pytest.raises(ValidationError) as exc_info:
+            CodeReview(
+                general_feedback="Test feedback",
+                overall_assessment="Test assessment",
+                minor_suggestions=[f"Suggestion {i}" for i in range(13)],  # 13 > max 12
+            )
+        assert "minor_suggestions" in str(exc_info.value)
+
+        # Test key_changes limit (max 6)
+        with pytest.raises(ValidationError) as exc_info:
+            CodeReview(
+                general_feedback="Test feedback",
+                overall_assessment="Test assessment",
+                key_changes=[f"Change {i}" for i in range(7)],  # 7 > max 6
+            )
+        assert "key_changes" in str(exc_info.value)
+
+        # Test modules_affected limit (max 10)
+        with pytest.raises(ValidationError) as exc_info:
+            CodeReview(
+                general_feedback="Test feedback",
+                overall_assessment="Test assessment",
+                modules_affected=[f"Module {i}" for i in range(11)],  # 11 > max 10
+            )
+        assert "modules_affected" in str(exc_info.value)
+
+    def test_code_review_list_limits_within_bounds(self) -> None:
+        """Test that lists within limits are accepted."""
+        # All lists at their maximum allowed values
+        review = CodeReview(
+            general_feedback="Test feedback",
+            overall_assessment="Test assessment",
+            priority_issues=[f"Issue {i}" for i in range(10)],  # Max 10
+            minor_suggestions=[f"Suggestion {i}" for i in range(12)],  # Max 12
+            key_changes=[f"Change {i}" for i in range(6)],  # Max 6
+            modules_affected=[f"Module {i}" for i in range(10)],  # Max 10
+        )
+
+        # Should not raise any validation errors
+        assert len(review.priority_issues) == 10
+        assert len(review.minor_suggestions) == 12
+        assert len(review.key_changes) == 6
+        assert len(review.modules_affected) == 10
+
+    def test_file_review_questions_limit(self) -> None:
+        """Test that FileReview questions list has a limit."""
+        from pydantic import ValidationError
+
+        # Test questions limit (max 8)
+        with pytest.raises(ValidationError) as exc_info:
+            FileReview(
+                file_path="test.py",
+                summary="Test summary",
+                questions=[f"Question {i}?" for i in range(9)],  # 9 > max 8
+            )
+        assert "questions" in str(exc_info.value)
+
+        # Within limit should work
+        file_review = FileReview(
+            file_path="test.py",
+            summary="Test summary",
+            questions=[f"Question {i}?" for i in range(8)],  # Max 8
+        )
+        assert len(file_review.questions) == 8
+
 
 class TestGetDefaultModelForProvider:
     """Test the get_default_model_for_provider function."""
