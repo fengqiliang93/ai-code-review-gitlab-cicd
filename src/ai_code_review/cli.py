@@ -635,6 +635,9 @@ async def _run_review(
         # Initialize review engine
         engine = ReviewEngine(config)
 
+        # Import PlatformProvider for platform checks
+        from ai_code_review.models.config import PlatformProvider
+
         # Configure LocalGitClient if in local mode
         if config.platform_provider == PlatformProvider.LOCAL and target_branch:
             from ai_code_review.core.local_git_client import LocalGitClient
@@ -672,8 +675,14 @@ async def _run_review(
                 )
                 # Continue execution - show review in stdout as fallback
 
-        # Output review
-        review_output = result.to_markdown()
+        # Output review with correct template for platform
+        from ai_code_review.utils.templates import get_template_type_for_platform
+
+        template_type = get_template_type_for_platform(config.platform_provider)
+
+        review_output = result.to_markdown(
+            template_type=template_type, include_summary=config.include_mr_summary
+        )
 
         if output_file:
             # Save to file

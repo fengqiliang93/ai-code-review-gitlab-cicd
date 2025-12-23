@@ -94,6 +94,7 @@ class TestGeminiProvider:
             max_tokens=8000,
             timeout=test_config.llm_timeout,
             max_retries=test_config.llm_max_retries,
+            thinking_budget=test_config.gemini_thinking_budget,
         )
         mock_logger_instance.info.assert_called_once()
 

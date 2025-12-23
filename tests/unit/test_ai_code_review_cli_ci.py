@@ -101,7 +101,7 @@ class TestCLICI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# CI Test Review"
+                    to_markdown=lambda **kwargs: "# CI Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -158,7 +158,7 @@ class TestCLICI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Mixed Test Review"
+                    to_markdown=lambda **kwargs: "# Mixed Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 

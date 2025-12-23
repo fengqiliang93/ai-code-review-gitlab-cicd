@@ -8,6 +8,7 @@ from typing import Any
 
 import click
 import structlog
+from pydantic import ValidationError
 
 from ai_code_review.models.config import AIProvider, Config, PlatformProvider
 from ai_code_review.models.platform import (
@@ -572,14 +573,75 @@ class ReviewEngine:
                 if hasattr(self.ai_provider.client, "num_ctx"):
                     self.ai_provider.client.num_ctx = original_num_ctx
 
-            # Use the LLM response directly - it's already properly structured
-            review = CodeReview(
-                general_feedback=review_response,
-                file_reviews=[],  # MVP: simplified structure
-                overall_assessment="AI Review Generated",
-                priority_issues=[],
-                minor_suggestions=[],
-            )
+            # With structured output, review_response is already a CodeReview object
+            # If fallback to StrOutputParser was used, wrap it in CodeReview
+            if isinstance(review_response, CodeReview):
+                review = review_response
+            elif isinstance(review_response, dict):
+                # Handle dict response (some providers may return dict if validation fails)
+                try:
+                    review = CodeReview.model_validate(review_response)
+                    logger.info("Successfully validated dict response to CodeReview")
+                except ValidationError as e:
+                    # Log detailed validation errors for debugging
+                    logger.warning(
+                        "Failed to validate dict response to CodeReview",
+                        error=str(e),
+                        error_count=e.error_count(),
+                        errors=e.errors(),
+                    )
+                    # Try to extract readable content from the invalid dict
+                    # before falling back to str(dict) which can be ugly for large dicts
+                    fallback_text = (
+                        review_response.get("general_feedback")
+                        or review_response.get("overall_assessment")
+                        or str(review_response)
+                    )
+
+                    review = CodeReview(
+                        general_feedback=str(fallback_text),
+                        file_reviews=[],
+                        overall_assessment="Review data could not be structured properly.",
+                    )
+                except Exception as e:
+                    # Catch any other unexpected errors during validation
+                    logger.warning(
+                        "Unexpected error during dict validation, falling back to string",
+                        error=str(e),
+                        error_type=type(e).__name__,
+                    )
+                    # Fallback: wrap as string
+                    review = CodeReview(
+                        general_feedback=str(review_response),
+                        file_reviews=[],
+                        overall_assessment="Review data could not be structured properly.",
+                    )
+            elif review_response is None:
+                # Handle None response - likely provider error
+                raise AIProviderError(
+                    "LLM returned None response. Check provider configuration and model availability.",
+                    self.config.ai_provider.value,
+                )
+            elif isinstance(review_response, str):
+                # String response from StrOutputParser fallback
+                review = CodeReview(
+                    general_feedback=str(review_response),
+                    file_reviews=[],
+                    overall_assessment="AI Review Generated",
+                    priority_issues=[],
+                    minor_suggestions=[],
+                )
+            else:
+                # Handle unexpected response types (list, tuple, etc.)
+                response_preview = str(review_response)[:200]
+                if len(str(review_response)) > 200:
+                    response_preview += "..."
+
+                raise AIProviderError(
+                    f"LLM returned unexpected type: {type(review_response).__name__}. "
+                    f"Expected CodeReview, dict, or str. Response preview: {response_preview}",
+                    self.config.ai_provider.value,
+                )
 
             # Always create summary (using basic PR/MR metadata for now)
             # TODO: Extract from structured AI response in future
@@ -862,62 +924,27 @@ class ReviewEngine:
             and self.config.platform_provider.value == "local"
         )
 
-        # Use appropriate header and summary format
-        if local_mode:
-            header = "## Local Code Review"
-            summary_content = """### ✅ Summary
-
-**Overall Assessment:** [MOCK] Good code quality for testing
-
-**Priority Issues:**
-- [MOCK] No critical issues identified
-
-**Minor Suggestions:**
-- [MOCK] Consider adding more comprehensive tests"""
-        else:
-            header = "## AI Code Review"
-            summary_content = """### ✅ Summary
-- **Overall Assessment:** [MOCK] Good code quality for testing
-- **Priority Issues:** [MOCK] No critical issues identified
-- **Minor Suggestions:** [MOCK] Consider adding more comprehensive tests"""
-
-        # Build content parts to avoid duplication
-        parts = [header]
-
         if self.config.include_mr_summary and not local_mode:
-            parts.append("""### 📋 MR Summary
-[DRY RUN] Mock merge request for testing purposes.
-
-- **Key Changes:** Mock code modifications for testing
-- **Impact:** Testing environment only, no production impact
-- **Risk Level:** Low - Mock changes for development testing""")
-
-        if local_mode:
-            parts.append("""### 🔍 Code Analysis
-
-[DRY RUN] Mock code analysis generated. This would be replaced with actual AI feedback in real execution.
-
-### 📂 File Reviews
-
-**📄 `example.py`** - Mock file review
-- **Review:** [MOCK] Example review feedback
-- **Suggestion:** [MOCK] Example improvement suggestion""")
+            return CodeReview(
+                summary="[DRY RUN] Mock merge request for testing purposes",
+                key_changes=["Mock code modifications for testing"],
+                modules_affected=["testing_module"],
+                risk_level="low",
+                risk_justification="Mock changes for development testing",
+                general_feedback="[DRY RUN] Mock code review generated. This would be replaced with actual AI feedback in real execution.",
+                file_reviews=[],
+                overall_assessment="Mock assessment for testing purposes. No actual analysis performed.",
+                priority_issues=["[MOCK] Example priority issue"],
+                minor_suggestions=["[MOCK] Consider adding more comprehensive tests"],
+            )
         else:
-            parts.append("""### Detailed Code Review
-
-[DRY RUN] Mock code review generated. This would be replaced with actual AI feedback in real execution.""")
-
-        # Combine all parts with common summary
-        main_content = "\n\n".join(parts)
-        mock_content = f"{main_content}\n\n{summary_content}"
-
-        return CodeReview(
-            general_feedback=mock_content,
-            file_reviews=[],
-            overall_assessment="Mock assessment for testing purposes",
-            priority_issues=["[MOCK] Example priority issue"],
-            minor_suggestions=["[MOCK] Example minor suggestion"],
-        )
+            return CodeReview(
+                general_feedback="[DRY RUN] Mock code analysis generated. This would be replaced with actual AI feedback in real execution.",
+                file_reviews=[],
+                overall_assessment="Mock assessment for testing purposes. No actual analysis performed.",
+                priority_issues=["[MOCK] Example priority issue"],
+                minor_suggestions=["[MOCK] Consider adding more comprehensive tests"],
+            )
 
     def _create_mock_summary(self, pr_data: PullRequestData) -> ReviewSummary:
         """Create mock summary for dry-run mode."""
@@ -999,8 +1026,15 @@ class ReviewEngine:
             dry_run=self.config.dry_run,
         )
 
-        # Format review content as markdown
-        review_content = review_result.to_markdown()
+        # Determine template type based on platform (centralized logic)
+        from ai_code_review.utils.templates import get_template_type_for_platform
+
+        template_type = get_template_type_for_platform(self.config.platform_provider)
+
+        # Format review content as markdown using appropriate template
+        review_content = review_result.to_markdown(
+            template_type=template_type, include_summary=self.config.include_mr_summary
+        )
 
         # Add footer with metadata
         footer = self._create_review_footer()

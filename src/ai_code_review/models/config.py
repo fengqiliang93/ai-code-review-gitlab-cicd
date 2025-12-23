@@ -12,6 +12,7 @@ from pydantic import (
     BaseModel,
     Field,
     SecretStr,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -323,9 +324,14 @@ class Config(BaseSettings):
 
     # LLM API timeout and retry configuration
     llm_timeout: float = Field(
-        default=60.0,
-        description="Timeout in seconds for LLM API calls (cloud providers). Lower values fail faster in CI/CD.",
+        default=90.0,
+        description="Timeout in seconds for LLM API calls (cloud providers). Set to 90s to provide adequate margin for Gemini-3 with thinking_budget=512 (typically completes in ~60s).",
         gt=0.0,
+    )
+    gemini_thinking_budget: int | None = Field(
+        default=512,
+        description="Gemini thinking budget in tokens for internal reasoning (Gemini 2.5+). Lower values (256-512) reduce latency and costs, suitable for CI/CD. Higher values (1024+) enable deeper reasoning. Set to 0 to disable thinking (gemini-2.5-flash only). Note: gemini-2.5-pro has minimum of 128 tokens.",
+        ge=0,
     )
     llm_max_retries: int = Field(
         default=2,
@@ -658,6 +664,33 @@ class Config(BaseSettings):
                 )
 
         return SecretStr(token_value)
+
+    @field_validator("gemini_thinking_budget")
+    @classmethod
+    def validate_gemini_thinking_budget(
+        cls, v: int | None, info: ValidationInfo
+    ) -> int | None:
+        """Validate thinking budget against known model minimums.
+
+        Note: gemini-2.5-pro requires minimum 128 tokens, but gemini-2.5-flash
+        can use 0 to disable thinking completely.
+        """
+        if v is not None and 0 < v < 128:
+            import structlog
+
+            logger = structlog.get_logger()
+
+            # Try to get model name from validation context
+            model = info.data.get("ai_model", "unknown") if info.data else "unknown"
+
+            logger.warning(
+                "gemini_thinking_budget below minimum for some models",
+                value=v,
+                model=model,
+                minimum_pro=128,
+                note="gemini-2.5-pro requires >= 128 tokens. gemini-2.5-flash supports 0 to disable thinking.",
+            )
+        return v
 
     @staticmethod
     def _extract_secret_value(value: SecretStr | str | None) -> str | None:

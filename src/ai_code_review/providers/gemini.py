@@ -35,18 +35,28 @@ class GeminiProvider(BaseAIProvider):
                 temperature=self.config.temperature,
                 timeout=self.config.llm_timeout,
                 max_retries=self.config.llm_max_retries,
+                thinking_budget=self.config.gemini_thinking_budget,
             )
 
-            return ChatGoogleGenerativeAI(
-                model=self.model_name,
-                google_api_key=(
+            # Build kwargs for ChatGoogleGenerativeAI
+            client_kwargs = {
+                "model": self.model_name,
+                "google_api_key": (
                     self.config.ai_api_key if self.config.ai_api_key else None
                 ),
-                temperature=self.config.temperature,
-                max_tokens=self.config.max_tokens,
-                timeout=self.config.llm_timeout,
-                max_retries=self.config.llm_max_retries,
-            )
+                "temperature": self.config.temperature,
+                "max_tokens": self.config.max_tokens,
+                "timeout": self.config.llm_timeout,
+                "max_retries": self.config.llm_max_retries,
+            }
+
+            # Add thinking_budget if configured (Gemini 2.5+ only)
+            # Note: thinking_budget=0 is valid for gemini-2.5-flash to disable thinking entirely
+            # For gemini-2.5-pro, minimum value is 128 tokens
+            if self.config.gemini_thinking_budget is not None:
+                client_kwargs["thinking_budget"] = self.config.gemini_thinking_budget
+
+            return ChatGoogleGenerativeAI(**client_kwargs)
         except Exception as e:
             raise AIProviderError(
                 f"Failed to create Gemini client: {e}", "gemini"

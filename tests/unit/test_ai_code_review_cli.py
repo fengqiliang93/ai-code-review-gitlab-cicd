@@ -108,7 +108,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -133,7 +133,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -411,7 +411,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# GitHub Review"
+                    to_markdown=lambda **kwargs: "# GitHub Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -447,7 +447,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -508,7 +508,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -549,7 +549,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -585,7 +585,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -621,7 +621,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -656,7 +656,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -686,7 +686,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Test Review"
+                    to_markdown=lambda **kwargs: "# Test Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -718,7 +718,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# GitHub Review"
+                    to_markdown=lambda **kwargs: "# GitHub Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -750,7 +750,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# SSL Review"
+                    to_markdown=lambda **kwargs: "# SSL Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -782,7 +782,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Ollama Review"
+                    to_markdown=lambda **kwargs: "# Ollama Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -814,7 +814,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# No Summary Review"
+                    to_markdown=lambda **kwargs: "# No Summary Review"
                 )
                 mock_engine_class.return_value = mock_engine
 
@@ -956,7 +956,7 @@ class TestCLI:
             with patch("ai_code_review.cli.ReviewEngine") as mock_engine_class:
                 mock_engine = AsyncMock()
                 mock_engine.generate_review.return_value = Mock(
-                    to_markdown=lambda: "# Big Diff Review"
+                    to_markdown=lambda **kwargs: "# Big Diff Review"
                 )
                 mock_engine_class.return_value = mock_engine
 

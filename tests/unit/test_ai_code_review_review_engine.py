@@ -305,10 +305,15 @@ AI generated review feedback for test purposes. The code changes appear well-str
             assert isinstance(result, ReviewResult)
             assert isinstance(result.review, CodeReview)
             assert isinstance(result.summary, ReviewSummary)
-            # Verify mock review respects the configuration
-            assert "### 📋 MR Summary" not in result.review.general_feedback
-            assert "### Detailed Code Review" in result.review.general_feedback
+            # Verify mock review respects the configuration (no summary fields)
+            assert result.review.summary is None
+            assert result.review.key_changes == []
+            # Verify dry-run content exists
             assert "[DRY RUN]" in result.review.general_feedback
+            # Verify structured fields are populated
+            assert result.review.overall_assessment
+            assert result.review.priority_issues
+            assert result.review.minor_suggestions
 
     @pytest.mark.asyncio
     async def test_generate_review_ai_unavailable(
@@ -950,3 +955,81 @@ AI generated review feedback for test purposes. The code changes appear well-str
         assert context_window_size == expected_context_size
         assert total_content_chars == 35500  # 25000 + 10000 + 500
         assert auto_big_diffs is False  # Below threshold (60000)
+
+    @pytest.mark.asyncio
+    async def test_generate_review_dict_response_validation(
+        self, test_config: Config, sample_pr_data: PullRequestData
+    ) -> None:
+        """Test handling of dict response from LLM with validation."""
+        with patch(
+            "ai_code_review.core.review_engine.create_review_chain"
+        ) as mock_review_chain:
+            from ai_code_review.core.review_engine import ReviewEngine
+
+            # Mock dict response that can be validated to CodeReview
+            mock_dict_response = {
+                "general_feedback": "Test feedback from dict",
+                "file_reviews": [],
+                "overall_assessment": "Test assessment",
+                "priority_issues": [],
+                "minor_suggestions": [],
+            }
+
+            mock_chain = AsyncMock()
+            mock_chain.ainvoke = AsyncMock(return_value=mock_dict_response)
+            mock_review_chain.return_value = mock_chain
+
+            engine = ReviewEngine(test_config)
+
+            with patch.object(
+                engine.platform_client, "get_pull_request_data"
+            ) as mock_gitlab:
+                mock_gitlab.return_value = sample_pr_data
+
+                with patch.object(
+                    engine.ai_provider, "is_available", return_value=True
+                ):
+                    result = await engine.generate_review("test/project", 123)
+
+            assert isinstance(result, ReviewResult)
+            # Dict should have been validated to CodeReview
+            assert "Test feedback from dict" in result.review.general_feedback
+            assert result.review.overall_assessment == "Test assessment"
+
+    @pytest.mark.asyncio
+    async def test_generate_review_invalid_dict_response(
+        self, test_config: Config, sample_pr_data: PullRequestData
+    ) -> None:
+        """Test handling of invalid dict response that fails validation."""
+        with patch(
+            "ai_code_review.core.review_engine.create_review_chain"
+        ) as mock_review_chain:
+            from ai_code_review.core.review_engine import ReviewEngine
+
+            # Mock invalid dict response (missing required fields)
+            mock_invalid_dict = {
+                "invalid_field": "some value",
+                "another_field": 123,
+            }
+
+            mock_chain = AsyncMock()
+            mock_chain.ainvoke = AsyncMock(return_value=mock_invalid_dict)
+            mock_review_chain.return_value = mock_chain
+
+            engine = ReviewEngine(test_config)
+
+            with patch.object(
+                engine.platform_client, "get_pull_request_data"
+            ) as mock_gitlab:
+                mock_gitlab.return_value = sample_pr_data
+
+                with patch.object(
+                    engine.ai_provider, "is_available", return_value=True
+                ):
+                    result = await engine.generate_review("test/project", 123)
+
+            assert isinstance(result, ReviewResult)
+            # Invalid dict should fall back to string representation
+            assert (
+                "could not be structured properly" in result.review.overall_assessment
+            )

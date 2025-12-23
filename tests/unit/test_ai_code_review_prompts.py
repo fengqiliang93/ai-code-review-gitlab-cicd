@@ -16,30 +16,35 @@ class TestPromptGeneration:
     """Test suite for prompt generation functions."""
 
     def test_create_system_prompt_default(self) -> None:
-        """Test creating default system prompt with MR summary."""
+        """Test creating default system prompt focused on review quality."""
         prompt = create_system_prompt()
 
-        assert "## AI Code Review" in prompt
-        assert "### 📋 MR Summary" in prompt
+        # Verify quality-focused content (no format instructions)
         assert "expert senior software engineer" in prompt
-        assert "CRITICAL FORMAT REQUIREMENTS" in prompt
+        assert "Your Review Process" in prompt
+        assert "Understanding the Diff" in prompt
+        assert "Tone & Communication Style" in prompt
+        # Verify format instructions are NOT in system prompt
+        assert "CRITICAL FORMAT REQUIREMENTS" not in prompt
+        assert "COPY THE FORMAT" not in prompt
 
     def test_create_system_prompt_no_mr_summary(self) -> None:
-        """Test creating system prompt without MR summary."""
+        """Test creating system prompt without MR summary context."""
         prompt = create_system_prompt(include_mr_summary=False)
 
-        assert "## AI Code Review" in prompt
-        assert "### 📋 MR Summary" not in prompt
-        assert "### Detailed Code Review" in prompt
+        # The system prompt content should be the same regardless of include_mr_summary
+        # since that flag only affects what fields the LLM populates in the CodeReview model
+        assert "expert senior software engineer" in prompt
+        assert "Your Review Process" in prompt
 
     def test_create_system_prompt_local_mode(self) -> None:
         """Test creating system prompt for local mode."""
         prompt = create_system_prompt(local_mode=True)
 
-        assert "## Local Code Review" in prompt
-        assert "### 🔍 Code Analysis" in prompt
-        assert "### 📋 MR Summary" not in prompt
-        assert "### 📂 File Reviews" in prompt
+        # The system prompt is the same regardless of local_mode
+        # Format differences are handled by Jinja2 templates
+        assert "expert senior software engineer" in prompt
+        assert "Your Review Process" in prompt
 
     def test_create_review_prompt_default(self) -> None:
         """Test creating default review prompt template."""
@@ -96,33 +101,36 @@ class TestPromptGeneration:
         assert chain is not None
 
     def test_system_prompt_includes_local_sections(self) -> None:
-        """Test that local mode includes the correct sections."""
+        """Test that local mode creates a valid system prompt."""
         prompt = create_system_prompt(local_mode=True)
 
-        # Should have local-specific sections
-        assert "### 🔍 Code Analysis" in prompt
-        assert "### 📂 File Reviews" in prompt
-        assert "### ✅ Summary" in prompt
-
-        # Should NOT have MR-specific sections
+        # System prompt is the same for all modes (format handled by templates)
+        assert "expert senior software engineer" in prompt
+        assert "Your Review Process" in prompt
+        # Format sections should NOT be in system prompt anymore
+        assert "### 🔍 Code Analysis" not in prompt
         assert "### 📋 MR Summary" not in prompt
-        assert "### Detailed Code Review" not in prompt
 
     def test_system_prompt_different_formats(self) -> None:
-        """Test that different modes produce different prompts."""
+        """Test that system prompt varies based on include_mr_summary flag."""
         full_prompt = create_system_prompt(include_mr_summary=True, local_mode=False)
         compact_prompt = create_system_prompt(
             include_mr_summary=False, local_mode=False
         )
         local_prompt = create_system_prompt(include_mr_summary=True, local_mode=True)
 
-        # All should be different
-        assert full_prompt != compact_prompt
-        assert full_prompt != local_prompt
-        assert compact_prompt != local_prompt
+        # Prompts with include_mr_summary=False should include skip instructions
+        assert "Skip Summary Fields" in compact_prompt
+        assert "Do NOT populate these fields" in compact_prompt
 
-        # Local should always exclude MR summary regardless of flag
+        # Prompts with include_mr_summary=True should NOT include skip instructions
+        assert "Skip Summary Fields" not in full_prompt
+        assert "Do NOT populate these fields" not in full_prompt
+        assert "Skip Summary Fields" not in local_prompt
+
+        # No format sections in any system prompt (format handled by templates)
         assert "### 📋 MR Summary" not in local_prompt
+        assert "### 📋 MR Summary" not in full_prompt
 
     def test_extract_diff_content(self) -> None:
         """Test _extract_diff_content function."""

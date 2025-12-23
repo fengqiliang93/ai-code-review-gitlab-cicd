@@ -155,17 +155,21 @@ class TestConfigFromCliArgs:
         assert config.platform_provider == PlatformProvider.LOCAL
 
     def test_empty_cli_args(self) -> None:
-        """Test empty CLI args uses all defaults."""
+        """Test empty CLI args uses all defaults.
+
+        Uses whitelist approach for environment isolation - more maintainable
+        than blacklisting specific variables as new providers are added.
+        """
         cli_args: dict[str, any] = {}
 
-        # Provide fake env vars to satisfy validation for default providers
-        with patch.dict(
-            "os.environ",
-            {
-                "AI_API_KEY": "fake_api_key_for_testing",
-                "GITLAB_TOKEN": "fake_gitlab_token",
-            },
-        ):
+        # Whitelist: explicitly specify only required variables
+        # This is more maintainable than blacklisting provider-specific vars
+        clean_env = {
+            "AI_API_KEY": "fake_api_key_for_testing",
+            "GITLAB_TOKEN": "fake_gitlab_token",
+        }
+
+        with patch.dict("os.environ", clean_env, clear=True):
             config = Config.from_cli_args(cli_args)
 
             # Should use defaults

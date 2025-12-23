@@ -72,7 +72,7 @@ type-check:
 security-scan:
   extends: .static-analysis-base-uv
   script:
-    - uv run bandit -r src/
+    - uv run bandit -r src/ -c .bandit
 
 unit-tests:
   extends: .static-analysis-base-uv

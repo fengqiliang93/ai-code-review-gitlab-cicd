@@ -1,0 +1,7 @@
+# Bandit security scanner configuration
+# B608: hardcoded_sql_expressions - False positive in prompts.py
+# The flagged code contains educational SQL text for LLM training, not actual SQL code
+
+skips:
+  - B608
+
