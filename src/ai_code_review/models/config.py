@@ -74,7 +74,7 @@ DEFAULT_AI_PROVIDER = AIProvider.GEMINI
 
 # Provider-specific max_chars limits based on model capabilities
 PROVIDER_DEFAULT_MAX_CHARS = {
-    AIProvider.GEMINI: 200_000,  # 200K - Gemini 2.5 (2M tokens input)
+    AIProvider.GEMINI: 350_000,  # 350K - Gemini 2.5+ (optimized for quality/performance)
     AIProvider.ANTHROPIC: 150_000,  # 150K - Claude 3.5 (200K tokens input)
     AIProvider.OLLAMA: 50_000,  # 50K - Local models (24K tokens max)
     AIProvider.OPENAI: 100_000,  # 100K - GPT-4 (128K tokens input)

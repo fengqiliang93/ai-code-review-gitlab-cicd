@@ -192,7 +192,7 @@ class TestAdaptiveMaxChars:
             },
         ):
             config = Config(ai_provider=AIProvider.GEMINI)
-            assert config.max_chars == 200_000
+            assert config.max_chars == 350_000
 
     def test_adaptive_max_chars_anthropic(self) -> None:
         """Test that Anthropic gets 150K max_chars by default."""

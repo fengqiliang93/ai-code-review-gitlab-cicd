@@ -200,9 +200,9 @@ class TestAnthropicProvider:
         """Test adaptive context size for very large diff."""
         provider = AnthropicProvider(test_config)
 
-        # Very large diff (> 150K chars)
-        context_size = provider.get_adaptive_context_size(200_000)
-        assert context_size == 200_000
+        # Very large diff (> 150K chars) - Anthropic caps at 200K
+        context_size = provider.get_adaptive_context_size(350_000)
+        assert context_size == 200_000  # Anthropic max is 200K
 
     def test_get_adaptive_context_size_big_diffs_flag(
         self, test_config: Config
@@ -211,9 +211,9 @@ class TestAnthropicProvider:
         provider = AnthropicProvider(test_config)
         provider.config.big_diffs = True
 
-        # Should return max size regardless of diff size
+        # Should return max size regardless of diff size (Anthropic max is 200K)
         context_size = provider.get_adaptive_context_size(1_000)
-        assert context_size == 200_000
+        assert context_size == 200_000  # Anthropic max is 200K
 
     @pytest.mark.asyncio
     async def test_health_check_dry_run(self, dry_run_config: Config) -> None:

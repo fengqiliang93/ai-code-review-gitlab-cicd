@@ -532,8 +532,8 @@ TEMPERATURE=0.1                 # Response randomness (0.1 default)
 MAX_TOKENS=8000                 # Max response tokens (8000 default)
 
 # Processing Configuration
-# MAX_CHARS=200000             # Max diff characters (optional: auto-adapts to provider if not set)
-                               # Adaptive defaults: Gemini=200K, Anthropic=150K, Ollama=50K, OpenAI=100K
+# MAX_CHARS=350000             # Max diff characters (optional: auto-adapts to provider if not set)
+                               # Adaptive defaults: Gemini=350K, Anthropic=150K, Ollama=50K, OpenAI=100K
                                #
                                # Why adaptive limits?
                                # - Each provider has different "context windows" (how much text they can process)
