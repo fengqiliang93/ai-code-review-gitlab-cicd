@@ -422,7 +422,7 @@ log_level: INFO
 platform_provider: github
 github_url: https://api.github.com
 ai_provider: anthropic
-ai_model: claude-sonnet-4-20250514
+ai_model: claude-sonnet-4-5
 temperature: 0.1
 max_tokens: 4000
 ```
@@ -527,7 +527,7 @@ ANTHROPIC_API_KEY=your_anthropic_api_key_here    # For Anthropic
 ```bash
 # AI Configuration
 AI_PROVIDER=gemini              # gemini, anthropic (cloud providers only for CI/CD - no local models)
-AI_MODEL=gemini-3-pro-preview   # Model name (gemini-3-pro-preview, claude-sonnet-4-20250514)
+AI_MODEL=gemini-3-pro-preview   # Model name (gemini-3-pro-preview, claude-sonnet-4-5)
 TEMPERATURE=0.1                 # Response randomness (0.1 default)
 MAX_TOKENS=8000                 # Max response tokens (8000 default)
 
@@ -1247,7 +1247,7 @@ enable_review_synthesis: true    # Use fast model for synthesis
 ```yaml
 # Override default synthesis model (auto-selected per provider)
 synthesis_model: gemini-2.5-flash         # For Gemini
-# synthesis_model: claude-3-5-haiku-20241022  # For Anthropic
+# synthesis_model: claude-haiku-4-5  # For Anthropic
 # synthesis_model: gpt-4o-mini              # For OpenAI
 
 # Control synthesis output length
@@ -1289,7 +1289,7 @@ The tool automatically selects fast/cheap models for synthesis based on your AI 
 | Provider   | Main Model (Example)        | Synthesis Model (Default)    | Cost Ratio |
 |------------|----------------------------|------------------------------|------------|
 | Gemini     | gemini-3-pro-preview       | gemini-2.5-flash            | ~1/10      |
-| Anthropic  | claude-sonnet-4            | claude-3-5-haiku-20241022   | ~1/5       |
+| Anthropic  | claude-sonnet-4-5          | claude-haiku-4-5            | ~1/5       |
 | OpenAI     | gpt-4                      | gpt-4o-mini                 | ~1/15      |
 | Ollama     | qwen2.5-coder:7b           | qwen2.5-coder:7b (same)     | N/A        |
 

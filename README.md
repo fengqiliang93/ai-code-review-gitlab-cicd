@@ -154,7 +154,7 @@ export AI_API_KEY=your_gemini_api_key_here
 
 The tool supports **4 configuration methods** with the following priority:
 
-1. **🔴 CLI Arguments** (highest priority) - `--provider anthropic --model claude-sonnet-4-20250514`
+1. **🔴 CLI Arguments** (highest priority) - `--provider anthropic --model claude-sonnet-4-5`
 2. **🟡 Environment Variables** - `export AI_PROVIDER=anthropic`
 3. **🟢 Configuration File** - `.ai_review/config.yml`
 4. **⚪ Field Defaults** (lowest priority) - Built-in defaults
@@ -339,7 +339,7 @@ ai-generate-context . --provider ollama
 
 **Tools used:**
 - **Cursor**: Code editor with AI capabilities
-- **Claude-Sonnet-4**: Anthropic's language model (claude-sonnet-4-20250514)
+- **Claude-Sonnet-4.5**: Anthropic's latest language model (claude-sonnet-4-5)
 
 **Division of responsibilities:**
 
