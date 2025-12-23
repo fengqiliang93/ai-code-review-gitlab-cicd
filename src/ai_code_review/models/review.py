@@ -22,7 +22,9 @@ class ReviewComment(BaseModel):
         "naming",
         "complexity",
         "other",
-    ] = Field(description="Category of the issue identified")
+    ] = Field(
+        description="Category of the issue identified. Must be one of: bug, security, performance, logic, style, documentation, testing, architecture, naming, complexity, other"
+    )
     severity: Literal["critical", "major", "minor", "suggestion"] = Field(
         description="Severity level: critical=must fix, major=should fix, minor=nice to fix, suggestion=optional"
     )

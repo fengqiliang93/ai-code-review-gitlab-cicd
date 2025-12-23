@@ -115,7 +115,7 @@ tests/
   - **No Format Instructions**: Prompts should focus on analysis quality (CoT reasoning, examples) - structure is defined by Pydantic schema
   - **Template Rendering** (`utils/templates.py`): Always use `render_review()` to convert `CodeReview` to markdown - never manual string formatting
   - **Template Files** (`utils/review_templates/*.j2`): Use Jinja2 syntax, `autoescape=False`, apply `|e` filter to user-controlled variables
-  - **Template Packaging**: Templates must be in `force-include` section of `pyproject.toml` and use `PackageLoader` (not `FileSystemLoader`)
+  - **Template Packaging**: Templates use `PackageLoader("ai_code_review.utils", "review_templates")` - automatically included by hatchling from `src/`. DO NOT add `force-include` (causes duplicate file warnings)
   - **Response Type Handling** (`review_engine.py`): Handle `CodeReview`, `dict`, `str`, and `None` responses - never assume single type
   - **Fallback Detection**: Check for legacy string output by testing for empty `file_reviews` and specific `overall_assessment` markers
   - **Field Descriptions**: Pydantic `Field(description=...)` acts as in-schema instructions for LLM - be explicit and directive
@@ -205,6 +205,29 @@ tests/
 - **[Skip Review Logic]** - Multiple skip conditions:
   - Keyword matching in title/description (`[skip ai-review]`, etc.)
   - Bot author detection (renovate, dependabot, etc.)
+
+### Review Anti-Patterns (Do NOT Recommend)
+
+**❌ NEVER recommend these "fixes" - they are known false positives:**
+
+- **❌ Adding `[tool.hatch.build.targets.wheel.force-include]` for Jinja2 templates**:
+  - **Why it's wrong**: Templates in `src/` are automatically included by hatchling
+  - **What happens if added**: Causes "Duplicate name" warnings during `uv build`, breaks packaging
+  - **Correct solution**: Use `PackageLoader("ai_code_review.utils", "review_templates")` (already implemented)
+  - **Historical context**: This was tried in commit history and had to be reverted due to build breakage
+
+- **❌ Suggesting to use `FileSystemLoader` instead of `PackageLoader`**:
+  - **Why it's wrong**: `FileSystemLoader` with `Path(__file__).parent` breaks in zipapp/frozen executables
+  - **Correct solution**: `PackageLoader` is the robust solution for all distribution methods
+
+- **❌ Recommending to add `.j2` files to `.gitignore` or package excludes**:
+  - **Why it's wrong**: Template files ARE source code and must be included in the package
+  - **Current status**: Templates are correctly packaged and versioned in git
+
+- **❌ Suggesting hardcoded values should be configurable when they're already optimized**:
+  - Examples: `thinking_budget=512` (empirically optimized), `temperature=0.0` (determinism preferred)
+  - **When it's wrong**: If the value is the result of empirical testing or has a strong technical rationale
+  - **When it's valid**: If the value is arbitrary or should vary by deployment environment
   - Dependency update patterns (regex matching)
   - Documentation-only changes (file extension/path checks)
   - Draft PR/MR detection
@@ -422,7 +445,7 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Jinja2 Templating**: Separated data structure from presentation with platform-specific templates (`remote_review.md.j2`, `local_review.md.j2`)
 - **Prompt Optimization**: Removed ~2000 tokens of format instructions, added Chain-of-Thought (CoT) reasoning, focused on review quality
 - **Enhanced Pydantic Models**: `CodeReview`, `FileReview`, `ReviewComment` with detailed field descriptions for LLM guidance
-- **Template Packaging**: Uses `PackageLoader` with `force-include` in `pyproject.toml` for robust distribution
+- **Template Packaging**: Uses `PackageLoader` for robust distribution (templates auto-included by hatchling from src/)
 - **Fallback Strategy**: Automatic fallback to `StrOutputParser` for Ollama/models without structured output support
 - **Model Updates**: Updated defaults to `gemini-3-pro-preview`, `gemini-3-flash-preview`, `claude-sonnet-4-5`, `claude-haiku-4-5`, `qwen2.5-coder:14b`
 - **Temperature Optimization**: Changed default from `0.1` to `0.0` for deterministic reviews
@@ -502,6 +525,6 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Context loading**: Remote URL fetching happens at startup (not cached) - synchronous is acceptable
 - **Comment filtering**: System notes, bot comments, and non-author responses filtered from synthesis
 - **Structured Output Fallback** (v2.0): Ollama and some models don't support `with_structured_output()` - automatic fallback to `StrOutputParser` with legacy format instructions
-- **Template Packaging** (v2.0): Jinja2 templates must be explicitly included in wheel via `pyproject.toml` `force-include` - `PackageLoader` ensures compatibility with all installation methods
+- **Template Packaging** (v2.0): Jinja2 templates use `PackageLoader("ai_code_review.utils", "review_templates")` for robust resource loading across all installation methods (pip, editable, zipapp). Templates are automatically included in `src/` by hatchling - DO NOT use `force-include` as it causes duplicate file warnings during build
 - **LLM Response Types** (v2.0): Always handle `CodeReview`, `dict`, `str`, and `None` - providers may return unexpected types on errors
 - **Legacy Review Detection** (v2.0): Reviews from fallback path (StrOutputParser) bypass templating - detected by empty `file_reviews` and specific `overall_assessment` value
