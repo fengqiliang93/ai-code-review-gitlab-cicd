@@ -29,14 +29,13 @@ class TestConfig:
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
-            ai_model="qwen2.5-coder:14b",  # Specify appropriate model for Ollama
         )
 
         assert config.gitlab_token.get_secret_value() == "test_token"
         assert config.gitlab_url == "https://gitlab.com"
         assert config.platform_provider == PlatformProvider.GITLAB  # Default
         assert config.ai_provider == AIProvider.OLLAMA
-        assert config.ai_model == "qwen2.5-coder:14b"  # Specified model for Ollama
+        assert config.ai_model == "qwen2.5-coder:14b"  # Default model for Ollama
         # API key may be set from environment, that's fine for Ollama
 
     def test_config_custom_values(self) -> None:
@@ -234,18 +233,16 @@ DRY_RUN=true
         )
         assert config2.ai_model == "qwen2.5-coder:14b"  # Should be trimmed
 
-        # Empty strings are normalized to None (use provider's default)
+        # Empty and space-only strings should result in default model
         config_empty = Config(
             gitlab_token="test_token", ai_provider=AIProvider.OLLAMA, ai_model=""
         )
-        assert config_empty.ai_model is None
-        assert config_empty.get_ai_model() == "qwen2.5-coder:14b"  # Default for Ollama
+        assert config_empty.ai_model == "qwen2.5-coder:14b"
 
         config_spaces = Config(
             gitlab_token="test_token", ai_provider=AIProvider.OLLAMA, ai_model="   "
         )
-        assert config_spaces.ai_model is None
-        assert config_spaces.get_ai_model() == "qwen2.5-coder:14b"  # Default for Ollama
+        assert config_spaces.ai_model == "qwen2.5-coder:14b"
 
         # Model names with invalid characters should raise ValueError
 
@@ -583,14 +580,11 @@ DRY_RUN=true
         # Gemini is a cloud provider, so it needs an API key
         config = Config(gitlab_token="test_token", ai_api_key="test_api_key")
 
-        # Should default to Gemini provider and auto-assign model through get_ai_model()
+        # Should default to Gemini provider and auto-assign model through set_ai_model()
         from ai_code_review.models.config import _DEFAULT_MODELS
 
         assert config.ai_provider == AIProvider.GEMINI
-        assert config.ai_model is None  # Field is None
-        assert (
-            config.get_ai_model() == _DEFAULT_MODELS[AIProvider.GEMINI]
-        )  # Getter returns default
+        assert config.ai_model == _DEFAULT_MODELS[AIProvider.GEMINI]
 
     def test_auto_model_assignment_explicit_provider(
         self, monkeypatch: MonkeyPatch
@@ -602,9 +596,28 @@ DRY_RUN=true
             ai_api_key="test_key",
         )
 
-        # Should auto-assign model for Anthropic through get_ai_model()
+        # Should auto-assign model for Anthropic through set_ai_model()
         assert config.ai_provider == AIProvider.ANTHROPIC
-        assert config.get_ai_model() == "claude-sonnet-4-5"
+        assert config.ai_model == "claude-sonnet-4-5"
+
+    def test_auto_model_assignment_unknown_provider_fail(
+        self, monkeypatch: MonkeyPatch
+    ) -> None:
+        """Test that automatic model assignment fails in the intended
+        way if the provider is not in the defaults.
+        """
+        from unittest.mock import MagicMock
+
+        # Create a fake provider instance that's not in defaults
+        fake_provider = type("MockProvider", (), {"value": "fake_provider"})()
+        fake_provider.value = "fake_provider"
+        infomock = MagicMock()
+        infomock.data = {"ai_provider": fake_provider}
+        with pytest.raises(
+            ValueError,
+            match="No default model defined for provider 'fake_provider'",
+        ):
+            Config.set_ai_model(None, infomock)
 
     def test_enable_project_context_defaults_true(
         self, monkeypatch: MonkeyPatch
@@ -866,63 +879,18 @@ class TestReviewModels:
         assert len(file_review.questions) == 8
 
 
-class TestGetDefaultModelForProvider:
-    """Test the get_default_model_for_provider function."""
+class TestDefaultModels:
+    """Test the default model constants."""
 
-    def test_get_default_model_for_all_providers(self) -> None:
+    def test_default_model_for_all_providers(self) -> None:
         """Test that all AIProvider enum values have default models."""
         # Test each provider has a default model (use the constants)
         from ai_code_review.models.config import (
             _DEFAULT_MODELS,
+            _DEFAULT_SYNTHESIS_MODELS,
             AIProvider,
-            get_default_model_for_provider,
         )
 
-        assert (
-            get_default_model_for_provider(AIProvider.OLLAMA)
-            == _DEFAULT_MODELS[AIProvider.OLLAMA]
-        )
-        assert (
-            get_default_model_for_provider(AIProvider.GEMINI)
-            == _DEFAULT_MODELS[AIProvider.GEMINI]
-        )
-        assert (
-            get_default_model_for_provider(AIProvider.ANTHROPIC)
-            == _DEFAULT_MODELS[AIProvider.ANTHROPIC]
-        )
-        assert (
-            get_default_model_for_provider(AIProvider.OPENAI)
-            == _DEFAULT_MODELS[AIProvider.OPENAI]
-        )
-
-        # Ensure all enum members are covered (no missing providers)
-        all_providers = set(AIProvider)
-        tested_providers = {
-            AIProvider.OLLAMA,
-            AIProvider.GEMINI,
-            AIProvider.ANTHROPIC,
-            AIProvider.OPENAI,
-        }
-        assert all_providers == tested_providers, (
-            f"Missing tests for providers: {all_providers - tested_providers}"
-        )
-
-    def test_get_default_model_fails_for_undefined_provider(self) -> None:
-        """Test that function fails explicitly for undefined providers (future-proofing)."""
-        from unittest.mock import patch
-
-        from ai_code_review.models.config import (
-            get_default_model_for_provider,
-        )
-
-        # Create a mock provider that's not in the defaults
-        with patch("ai_code_review.models.config.AIProvider"):
-            # Create a fake provider instance that's not in defaults
-            fake_provider = type("MockProvider", (), {"value": "fake_provider"})()
-            fake_provider.value = "fake_provider"
-
-            with pytest.raises(
-                ValueError,
-                match="No default model defined for provider 'fake_provider'",
-            ):
-                get_default_model_for_provider(fake_provider)  # type: ignore
+        for provider in AIProvider:
+            assert provider in _DEFAULT_MODELS
+            assert provider in _DEFAULT_SYNTHESIS_MODELS

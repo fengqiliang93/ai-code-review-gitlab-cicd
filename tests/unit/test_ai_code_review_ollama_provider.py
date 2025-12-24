@@ -45,19 +45,6 @@ class TestOllamaProvider:
         assert provider.provider_name == "ollama"
         assert provider._client is None
 
-    def test_config_validation_success(self, test_config: Config) -> None:
-        """Test valid configuration."""
-        # Should not raise any exceptions
-        provider = OllamaProvider(test_config)
-        assert provider.config.ollama_base_url == "http://localhost:11434"
-
-    def test_config_validation_invalid_url(self, test_config: Config) -> None:
-        """Test invalid Ollama URL."""
-        test_config.ollama_base_url = "invalid_url"
-
-        with pytest.raises(ValueError, match="Ollama base URL must start with http"):
-            OllamaProvider(test_config)
-
     def test_client_property_creates_instance(self, test_config: Config) -> None:
         """Test client property creates ChatOllama instance."""
         provider = OllamaProvider(test_config)

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 from pydantic import (
@@ -215,56 +216,20 @@ _DEFAULT_SYNTHESIS_MODELS = {
 }
 
 
-def get_default_model_for_provider(provider: AIProvider) -> str:
-    """Get default model name for each AI provider.
-
-    Args:
-        provider: The AI provider
-
-    Returns:
-        str: Default model name for the provider
-
-    Raises:
-        ValueError: If no default model is defined for the provider
-    """
-    if provider not in _DEFAULT_MODELS:
-        raise ValueError(
-            f"No default model defined for provider '{provider.value}'. "
-            f"Available providers: {list(_DEFAULT_MODELS.keys())}"
-        )
-    return _DEFAULT_MODELS[provider]
-
-
-def get_default_synthesis_model_for_provider(provider: AIProvider) -> str:
-    """Get default synthesis model name for each AI provider.
-
-    Synthesis models are fast/cheap variants used for preprocessing
-    comments and reviews before the main review.
-
-    Args:
-        provider: The AI provider
-
-    Returns:
-        str: Default synthesis model name for the provider
-
-    Raises:
-        ValueError: If no default synthesis model is defined for the provider
-    """
-    if provider not in _DEFAULT_SYNTHESIS_MODELS:
-        raise ValueError(
-            f"No default synthesis model defined for provider '{provider.value}'. "
-            f"Available providers: {list(_DEFAULT_SYNTHESIS_MODELS.keys())}"
-        )
-    return _DEFAULT_SYNTHESIS_MODELS[provider]
-
-
 class Config(BaseSettings):
     """Main configuration for AI Code Review tool."""
+
+    # dry_run must come before all fields it might affect the
+    # validation of - api keys etc.
+    dry_run: bool = Field(default=False, description="Dry run mode (no API calls)")
 
     # Platform configuration
     # Must come *before* all platform-dependent fields
     platform_provider: PlatformProvider = Field(
-        default=PlatformProvider.GITLAB, description="Code hosting platform to use"
+        # this looks weird but our 'before' validator takes care of it
+        default=None,
+        description="Code hosting platform to use",
+        validate_default=True,
     )
 
     # GitLab configuration
@@ -302,12 +267,15 @@ class Config(BaseSettings):
     )
 
     # AI provider configuration
+    # ai_provider must come *before* ai_model and synthesis_model
     ai_provider: AIProvider = Field(
         default=DEFAULT_AI_PROVIDER, description="AI provider to use"
     )
-    ai_model: str | None = Field(
+    ai_model: str = Field(
+        # this looks weird but our 'before' validator takes care of it
         default=None,
         description="AI model name (auto-selects default model if not specified)",
+        validate_default=True,
     )
     ai_api_key: SecretStr | None = Field(
         default=None, description="API key for cloud AI providers"
@@ -363,9 +331,11 @@ class Config(BaseSettings):
         default=True,
         description="Enable preprocessing of reviews with fast model for synthesis (reduces tokens)",
     )
-    synthesis_model: str | None = Field(
+    synthesis_model: str = Field(
+        # this looks weird but our 'before' validator takes care of it
         default=None,
         description="Model for review synthesis (auto-selects fast model if not specified)",
+        validate_default=True,
     )
     synthesis_max_tokens: int = Field(
         default=2000,
@@ -443,7 +413,6 @@ class Config(BaseSettings):
     )
 
     # Execution options
-    dry_run: bool = Field(default=False, description="Dry run mode (no API calls)")
     big_diffs: bool = Field(
         default=False,
         description="Force larger context window - auto-activated for large diffs/content",
@@ -554,26 +523,138 @@ class Config(BaseSettings):
             raise ValueError("SSL certificate cache directory cannot be empty")
         return v.strip()
 
+    @field_validator("ai_provider", mode="before")
+    @classmethod
+    def set_ai_provider(cls, provider: Any) -> Any:
+        """Force to AIProvider if string."""
+        if isinstance(provider, str):
+            try:
+                return AIProvider(provider)
+            except ValueError as err:
+                raise ValueError(
+                    f"ai_provider '{provider}' is not a valid choice. "
+                    f"Available providers: {[prov.value for prov in AIProvider]}"
+                ) from err
+        return provider
+
+    @field_validator("ai_model", "synthesis_model", mode="before")
+    @classmethod
+    def set_ai_model(cls, model: Any, info: ValidationInfo) -> Any:
+        """Set default models for provider if not set."""
+        if isinstance(model, str):
+            model = model.strip()
+        if model:
+            return model
+        # can rely on this being set because ai_provider is
+        # defined before ai_model
+        provider = info.data.get("ai_provider")
+        if not provider:
+            # this would only be encountered if ai_provider validation
+            # fails, so let's just bail as we can't do anything useful
+            return model
+        models = _DEFAULT_MODELS
+        if info.field_name == "synthesis_model":
+            models = _DEFAULT_SYNTHESIS_MODELS
+        if provider not in models:
+            raise ValueError(
+                f"No default model defined for provider '{provider.value}'. "
+                f"Available models: {list(models.keys())}"
+            )
+        return models[provider]
+
     @field_validator("ai_model")
     @classmethod
-    def validate_ai_model(cls, v: str | None) -> str | None:
-        """Validate AI model name format.
-
-        Empty strings are treated as None (use provider's default model).
-        """
-        # None is allowed - get_ai_model() will resolve to default
-        if v is None:
-            return v
-
-        # Empty string is treated as None - use provider's default
-        if not v.strip():
-            return None
-
+    def validate_ai_model(cls, model: str, info: ValidationInfo) -> str:
+        """Validate AI model name format."""
         # Basic validation: no special characters that could cause issues
-        if any(char in v for char in ["\n", "\r", "\t", "\0"]):
+        if any(char in model for char in ["\n", "\r", "\t", "\0"]):
             raise ValueError("AI model name contains invalid characters")
+        # Cannot be empty
+        if not (model := model.strip()):
+            raise ValueError("AI model cannot be empty")
 
-        return v.strip()
+        # can rely on this being set because ai_provider is
+        # defined before ai_model
+        provider = info.data.get("ai_provider")
+
+        # Check for obvious mismatches
+        if provider == AIProvider.OLLAMA:
+            # Ollama shouldn't use cloud provider model names
+            if model.startswith(("gemini-", "gpt-", "claude-")):
+                raise ValueError(
+                    f"AI model '{model}' appears to be for a cloud provider, "
+                    "but you selected Ollama provider. "
+                    "For Ollama, try a model like 'qwen2.5-coder:7b'. "
+                    "Or change ai_provider to match your model choice."
+                )
+        elif provider == AIProvider.GEMINI:
+            # Gemini should use valid gemini models
+            # Valid models based on https://ai.google.dev/gemini-api/docs/models
+            valid_gemini_models = {
+                # Current models
+                "gemini-3-pro-preview",
+                "gemini-3-flash-preview",
+                "gemini-2.5-pro",
+                "gemini-2.5-flash",
+                "gemini-2.5-flash-lite",
+                "gemini-2.0-flash",
+                "gemini-2.0-flash-lite",
+                # Deprecated but still available
+                "gemini-1.5-pro",
+                "gemini-1.5-flash",
+                "gemini-1.5-flash-8b",
+            }
+
+            # Also allow versioned models (e.g., gemini-2.5-pro-001) and preview models
+            is_valid_model = (
+                model in valid_gemini_models
+                or any(
+                    model.startswith(valid_model + "-")
+                    for valid_model in valid_gemini_models
+                )
+                or "preview" in model
+                or "exp" in model  # Preview/experimental variants
+            )
+
+            if not is_valid_model:
+                suggested_model = _DEFAULT_MODELS[AIProvider.GEMINI]
+                raise ValueError(
+                    f"AI model '{model}' is not a valid Gemini model. "
+                    f"Valid models include: {', '.join(sorted(valid_gemini_models))}. "
+                    f"For current recommendation, try '{suggested_model}'. "
+                    f"Or change ai_provider to match your model choice."
+                )
+
+        return model
+
+    @field_validator("ai_api_key")
+    @classmethod
+    def validate_ai_api_key(
+        cls, key: SecretStr | None, info: ValidationInfo
+    ) -> SecretStr | None:
+        """Ensure ai_api_key is non-empty for cloud providers, except
+        in dry_run mode.
+        """
+        if info.data.get("dry_run", False):
+            return key
+        # can rely on this being set because ai_provider is
+        # defined before ai_api_key
+        provider = info.data.get("ai_provider")
+        if provider and provider in CLOUD_PROVIDERS:
+            # Check if API key is empty
+            if not key or not key.get_secret_value().strip():
+                provider_urls = {
+                    AIProvider.GEMINI: "https://makersuite.google.com/app/apikey",
+                    AIProvider.OPENAI: "https://platform.openai.com/api-keys",
+                    AIProvider.ANTHROPIC: "https://console.anthropic.com/",
+                }
+                url = provider_urls.get(provider, "provider website")
+                raise ValueError(
+                    f"API key is required for cloud provider '{provider.value}'. "
+                    f"Get one at: {url} "
+                    f"Set it as AI_API_KEY environment variable or in .env file."
+                )
+        return key
 
     @field_validator("log_level")
     @classmethod
@@ -603,6 +684,62 @@ class Config(BaseSettings):
 
         # If it's a local path, don't validate existence (file might not exist yet)
         return v.strip()
+
+    @field_validator("platform_provider", mode="before")
+    @classmethod
+    def set_platform_provider(cls, value: Any) -> Any:
+        """Auto-detect platform from environment if it is not set. If
+        set as a string, force it to a PlatformProvider.
+        """
+        if isinstance(value, str):
+            value = value.strip()
+            try:
+                return PlatformProvider(value)
+            except ValueError as err:
+                raise ValueError(
+                    f"platform '{value}' is not a valid choice. "
+                    f"Available platforms: {[prov.value for prov in PlatformProvider]}"
+                ) from err
+        if not value:
+            # GitLab CI detection (require both GITLAB_CI and data availability)
+            if os.getenv("GITLAB_CI") == "true" and os.getenv("CI_PROJECT_PATH"):
+                return PlatformProvider.GITLAB
+
+            # GitHub Actions detection (require both GITHUB_ACTIONS and data availability)
+            if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GITHUB_REPOSITORY"):
+                return PlatformProvider.GITHUB
+
+            # Fallback: detect by data availability only (safer for edge cases)
+            if os.getenv("GITHUB_REPOSITORY"):
+                return PlatformProvider.GITHUB
+            if os.getenv("CI_PROJECT_PATH"):
+                return PlatformProvider.GITLAB
+
+            # Default to GitLab for backward compatibility
+            return PlatformProvider.GITLAB
+        else:
+            # Rely on pydantic type validation
+            return value
+
+    @field_validator("platform_provider")
+    @classmethod
+    def validate_platform_environment(cls, value: PlatformProvider) -> PlatformProvider:
+        if value != PlatformProvider.LOCAL:
+            # no requirements
+            return value
+        # Check if we're in a git repository (only when not testing)
+        current_dir = Path.cwd()
+        git_dir = current_dir / ".git"
+        is_git_repo = git_dir.exists() or any(
+            (parent / ".git").exists() for parent in current_dir.parents
+        )
+
+        if not is_git_repo and not os.getenv("PYTEST_CURRENT_TEST"):
+            raise ValueError(
+                "LOCAL platform requires running from within a git repository. "
+                "Please run the command from a directory that contains a .git folder."
+            )
+        return value
 
     @field_validator("gitlab_token")
     @classmethod
@@ -700,185 +837,6 @@ class Config(BaseSettings):
             )
         return v
 
-    @model_validator(mode="before")
-    @classmethod
-    def validate_required_fields(cls, data: dict[str, Any]) -> dict[str, Any]:
-        """Validate required fields and set default models per provider."""
-        if isinstance(data, dict):
-            # Auto-detect platform if not explicitly specified
-            platform_provider = (
-                data.get("platform_provider") or cls._detect_platform_from_environment()
-            )
-            if isinstance(platform_provider, str):
-                platform_provider = PlatformProvider(platform_provider)
-            data["platform_provider"] = platform_provider
-
-            # Set default model based on provider if provider specified but model not explicitly set
-            # This handles direct Config() construction with different providers
-            provider_str = data.get("ai_provider")
-            model = data.get("ai_model")
-
-            # Only override if provider is specified and model is not explicitly set (None)
-            # Don't override if user explicitly set a model, even if it's the default GEMINI model
-            if provider_str is not None and model is None:
-                if isinstance(provider_str, str):
-                    try:
-                        provider = AIProvider(provider_str)
-                    except ValueError:
-                        # Invalid provider, let other validators handle it
-                        provider = None
-                else:
-                    provider = provider_str  # Already an AIProvider enum
-
-                # Set appropriate default model for the provider
-                if provider is not None:
-                    data["ai_model"] = get_default_model_for_provider(provider)
-
-            # Validate platform-specific requirements
-            if platform_provider == PlatformProvider.LOCAL:
-                # Make sure we're in a git repository
-                import os
-                from pathlib import Path
-
-                # Check if we're in a git repository (only when not testing)
-                current_dir = Path.cwd()
-                git_dir = current_dir / ".git"
-                is_git_repo = git_dir.exists() or any(
-                    (parent / ".git").exists() for parent in current_dir.parents
-                )
-
-                if not is_git_repo and not os.getenv("PYTEST_CURRENT_TEST"):
-                    raise ValueError(
-                        "LOCAL platform requires running from within a git repository. "
-                        "Please run the command from a directory that contains a .git folder."
-                    )
-
-            # Validate AI provider API key requirements (skip in dry run mode)
-            if data.get("dry_run", False):
-                return data
-            ai_provider_value = data.get("ai_provider")
-            # Coerce string to enum for comparison, or use default if not provided
-            try:
-                ai_provider = (
-                    AIProvider(ai_provider_value)
-                    if ai_provider_value
-                    else DEFAULT_AI_PROVIDER
-                )
-            except ValueError:
-                # Let Pydantic handle the invalid enum value later
-                ai_provider = None
-
-            if ai_provider and ai_provider in CLOUD_PROVIDERS:
-                ai_api_key = data.get("ai_api_key")
-                # Check if API key is empty (handle both SecretStr and str)
-                ai_api_key = (
-                    ai_api_key.get_secret_value()
-                    if isinstance(ai_api_key, SecretStr)
-                    else ai_api_key
-                )
-                if not ai_api_key or not ai_api_key.strip():
-                    provider_urls = {
-                        AIProvider.GEMINI: "https://makersuite.google.com/app/apikey",
-                        AIProvider.OPENAI: "https://platform.openai.com/api-keys",
-                        AIProvider.ANTHROPIC: "https://console.anthropic.com/",
-                    }
-                    url = provider_urls.get(ai_provider, "provider website")
-                    raise ValueError(
-                        f"API key is required for cloud provider '{ai_provider.value}'. "
-                        f"Get one at: {url} "
-                        f"Set it as AI_API_KEY environment variable or in .env file."
-                    )
-
-        return data
-
-    @staticmethod
-    def _detect_platform_from_environment() -> PlatformProvider:
-        """Auto-detect platform based on CI/CD environment variables.
-
-        Returns:
-            PlatformProvider: Detected platform (GitLab or GitHub)
-
-        Detection logic:
-        - GitLab CI: GITLAB_CI=true AND CI_PROJECT_PATH exists (primary)
-        - GitHub Actions: GITHUB_ACTIONS=true AND GITHUB_REPOSITORY exists (primary)
-        - Fallback: GITHUB_REPOSITORY exists (GitHub) or CI_PROJECT_PATH exists (GitLab)
-        - Default: GitLab (backward compatibility)
-        """
-
-        # GitLab CI detection (require both GITLAB_CI and data availability)
-        if os.getenv("GITLAB_CI") == "true" and os.getenv("CI_PROJECT_PATH"):
-            return PlatformProvider.GITLAB
-
-        # GitHub Actions detection (require both GITHUB_ACTIONS and data availability)
-        if os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("GITHUB_REPOSITORY"):
-            return PlatformProvider.GITHUB
-
-        # Fallback: detect by data availability only (safer for edge cases)
-        if os.getenv("GITHUB_REPOSITORY"):
-            return PlatformProvider.GITHUB
-        if os.getenv("CI_PROJECT_PATH"):
-            return PlatformProvider.GITLAB
-
-        # Default to GitLab for backward compatibility
-        return PlatformProvider.GITLAB
-
-    @model_validator(mode="after")
-    def validate_model_provider_compatibility(self) -> Config:
-        """Validate that the AI model is compatible with the selected provider."""
-        provider = self.ai_provider
-        model = self.get_ai_model()
-
-        # Check for obvious mismatches
-        if provider == AIProvider.OLLAMA:
-            # Ollama shouldn't use cloud provider model names
-            if model.startswith(("gemini-", "gpt-", "claude-")):
-                suggested_model = "qwen2.5-coder:7b"
-                raise ValueError(
-                    f"AI model '{model}' appears to be for a cloud provider, "
-                    f"but you selected Ollama provider. "
-                    f"For Ollama, try a model like '{suggested_model}'. "
-                    f"Or change ai_provider to match your model choice."
-                )
-        elif provider == AIProvider.GEMINI:
-            # Gemini should use valid gemini models
-            # Valid models based on https://ai.google.dev/gemini-api/docs/models
-            valid_gemini_models = {
-                # Current models
-                "gemini-3-pro-preview",
-                "gemini-3-flash-preview",
-                "gemini-2.5-pro",
-                "gemini-2.5-flash",
-                "gemini-2.5-flash-lite",
-                "gemini-2.0-flash",
-                "gemini-2.0-flash-lite",
-                # Deprecated but still available
-                "gemini-1.5-pro",
-                "gemini-1.5-flash",
-                "gemini-1.5-flash-8b",
-            }
-
-            # Also allow versioned models (e.g., gemini-2.5-pro-001) and preview models
-            is_valid_model = (
-                model in valid_gemini_models
-                or any(
-                    model.startswith(valid_model + "-")
-                    for valid_model in valid_gemini_models
-                )
-                or "preview" in model
-                or "exp" in model  # Preview/experimental variants
-            )
-
-            if not is_valid_model:
-                suggested_model = _DEFAULT_MODELS[AIProvider.GEMINI]
-                raise ValueError(
-                    f"AI model '{model}' is not a valid Gemini model. "
-                    f"Valid models include: {', '.join(sorted(valid_gemini_models))}. "
-                    f"For current recommendation, try '{suggested_model}'. "
-                    f"Or change ai_provider to match your model choice."
-                )
-
-        return self
-
     @model_validator(mode="after")
     def set_adaptive_max_chars(self) -> Config:
         """Set adaptive max_chars based on AI provider if not explicitly set."""
@@ -967,32 +925,6 @@ class Config(BaseSettings):
         """Get effective repository path from CI environment or explicit config."""
         # Priority: new fields -> legacy GitLab fields -> None
         return self.repository_path or self.ci_project_path
-
-    def get_ai_model(self) -> str:
-        """Get AI model to use for main review.
-
-        Returns configured model or appropriate default model based on provider.
-
-        Returns:
-            Model name to use for main review
-        """
-        if self.ai_model:
-            return self.ai_model
-
-        return get_default_model_for_provider(self.ai_provider)
-
-    def get_synthesis_model(self) -> str:
-        """Get model to use for review synthesis.
-
-        Returns configured synthesis model or appropriate fast model based on provider.
-
-        Returns:
-            Model name to use for synthesis
-        """
-        if self.synthesis_model:
-            return self.synthesis_model
-
-        return get_default_synthesis_model_for_provider(self.ai_provider)
 
     def get_effective_pull_request_number(self) -> int | None:
         """Get effective pull/merge request number from CI environment or explicit config."""

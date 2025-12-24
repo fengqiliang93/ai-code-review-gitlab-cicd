@@ -220,7 +220,7 @@ class ReviewEngine:
             project_id=project_id,
             mr_iid=mr_iid,
             provider=self.config.ai_provider.value,
-            model=self.config.get_ai_model(),
+            model=self.config.ai_model,
             dry_run=self.config.dry_run,
         )
 
@@ -436,7 +436,7 @@ class ReviewEngine:
                 bot_username = await self.platform_client.get_authenticated_username()
 
                 # Create synthesis chain with fast model
-                synthesis_model_name = self.config.get_synthesis_model()
+                synthesis_model_name = self.config.synthesis_model
                 synthesis_llm = self._create_llm_for_synthesis(synthesis_model_name)
                 synthesis_chain = create_synthesis_chain(synthesis_llm)
 
@@ -1061,7 +1061,7 @@ class ReviewEngine:
         footer_parts = [
             "---",
             "🤖 **AI Code Review** | Generated with [ai-code-review](https://gitlab.com/redhat/edge/ci-cd/ai-code-review)",
-            f"**Platform:** {platform_name} | **AI Provider:** {self.config.ai_provider.value} | **Model:** {self.config.get_ai_model()}",
+            f"**Platform:** {platform_name} | **AI Provider:** {self.config.ai_provider.value} | **Model:** {self.config.ai_model}",
         ]
 
         if self.config.dry_run:

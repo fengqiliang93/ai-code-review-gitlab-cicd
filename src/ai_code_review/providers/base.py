@@ -28,7 +28,7 @@ class BaseAIProvider(ABC):
     @property
     def model_name(self) -> str:
         """Get model name."""
-        return self.config.get_ai_model()
+        return self.config.ai_model
 
     @property
     def provider_name(self) -> str:
@@ -63,10 +63,3 @@ class BaseAIProvider(ABC):
             Optimal context window size for this provider
         """
         pass
-
-    def validate_config(self) -> None:
-        """Validate provider-specific configuration."""
-        # Base validation - subclasses can override
-        model = self.config.get_ai_model()
-        if not model:
-            raise ValueError(f"Model name is required for {self.provider_name}")

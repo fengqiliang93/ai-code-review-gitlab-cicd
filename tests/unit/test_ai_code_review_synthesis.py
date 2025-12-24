@@ -10,8 +10,6 @@ from ai_code_review.models.config import (
     _DEFAULT_SYNTHESIS_MODELS,
     AIProvider,
     Config,
-    get_default_model_for_provider,
-    get_default_synthesis_model_for_provider,
 )
 from ai_code_review.models.platform import (
     PullRequestCommit,
@@ -28,24 +26,12 @@ from ai_code_review.utils.prompts import (
 )
 
 
-def test_synthesis_model_defaults():
-    """Test that synthesis models use constants."""
-    for provider in AIProvider:
-        synthesis_model = get_default_synthesis_model_for_provider(provider)
-        assert synthesis_model == _DEFAULT_SYNTHESIS_MODELS[provider]
-        # Verify it's different from main model for cloud providers
-        if provider != AIProvider.OLLAMA:
-            main_model = get_default_model_for_provider(provider)
-            # Synthesis should generally be faster/cheaper
-            assert synthesis_model != main_model
-
-
-def test_config_get_synthesis_model_default():
+def test_config_synthesis_model_defaults():
     """Test Config.get_synthesis_model() uses constants."""
-    # Use OLLAMA to avoid API key requirements
-    config = Config(ai_provider=AIProvider.OLLAMA, gitlab_token="test")
-    # get_synthesis_model() should return the provider's default
-    assert config.get_synthesis_model() == _DEFAULT_SYNTHESIS_MODELS[AIProvider.OLLAMA]
+    for provider in AIProvider:
+        config = Config(ai_provider=provider, gitlab_token="test", ai_api_key="aaa")
+        # default synthesis_model should be the provider's default
+        assert config.synthesis_model == _DEFAULT_SYNTHESIS_MODELS[provider]
 
 
 def test_config_get_synthesis_model_custom():
@@ -57,7 +43,7 @@ def test_config_get_synthesis_model_custom():
         synthesis_model=custom_model,
         gitlab_token="test",
     )
-    assert config.get_synthesis_model() == custom_model
+    assert config.synthesis_model == custom_model
 
 
 def test_synthesis_model_selection_by_provider():
@@ -69,7 +55,7 @@ def test_synthesis_model_selection_by_provider():
         gitlab_token="test",
     )
     expected = _DEFAULT_SYNTHESIS_MODELS[provider]
-    assert config.get_synthesis_model() == expected
+    assert config.synthesis_model == expected
 
 
 def test_create_synthesis_prompt():

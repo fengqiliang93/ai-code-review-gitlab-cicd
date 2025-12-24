@@ -23,7 +23,6 @@ class OllamaProvider(BaseAIProvider):
     def __init__(self, config: Config) -> None:
         """Initialize Ollama provider."""
         super().__init__(config)
-        self.validate_config()
 
     def _create_client(self) -> BaseChatModel:
         """Create ChatOllama client instance."""
@@ -126,17 +125,6 @@ class OllamaProvider(BaseAIProvider):
 
         except Exception:
             return False
-
-    def validate_config(self) -> None:
-        """Validate Ollama-specific configuration."""
-        super().validate_config()
-
-        if not self.config.ollama_base_url:
-            raise ValueError("Ollama base URL is required")
-
-        # Validate URL format
-        if not self.config.ollama_base_url.startswith(("http://", "https://")):
-            raise ValueError("Ollama base URL must start with http:// or https://")
 
     async def health_check(self) -> dict[str, Any]:
         """Perform health check on Ollama service."""
