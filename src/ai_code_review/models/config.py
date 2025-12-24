@@ -262,6 +262,7 @@ class Config(BaseSettings):
     """Main configuration for AI Code Review tool."""
 
     # Platform configuration
+    # Must come *before* all platform-dependent fields
     platform_provider: PlatformProvider = Field(
         default=PlatformProvider.GITLAB, description="Code hosting platform to use"
     )
@@ -605,43 +606,51 @@ class Config(BaseSettings):
 
     @field_validator("gitlab_token")
     @classmethod
-    def validate_gitlab_token(cls, v: SecretStr | str | None) -> SecretStr | None:
+    def validate_gitlab_token(
+        cls, token: SecretStr | None, info: ValidationInfo
+    ) -> SecretStr | None:
         """Validate GitLab token format and provide helpful error message."""
-        if v is None:
+        required = (
+            "GitLab Personal Access Token is required and cannot be empty. "
+            "Get one at: https://gitlab.com/-/profile/personal_access_tokens "
+            "with scopes: api, read_user, read_repository. "
+            "Set it as GITLAB_TOKEN environment variable or in .env file."
+        )
+        if token is None:
+            pp = info.data.get("platform_provider")
+            # can rely on this being set because platform_provider is
+            # defined before all tokens
+            if pp == PlatformProvider.GITLAB:
+                raise ValueError(required)
             return None
 
-        # Get the actual value if it's already a SecretStr
-        token_value = v.get_secret_value() if isinstance(v, SecretStr) else v
-
-        if not (token_value := token_value.strip()):
-            raise ValueError(
-                "GitLab Personal Access Token cannot be empty. "
-                "Get one at: https://gitlab.com/-/profile/personal_access_tokens "
-                "with scopes: api, read_user, read_repository. "
-                "Set it as GITLAB_TOKEN environment variable or in .env file."
-            )
+        if not (token_value := token.get_secret_value().strip()):
+            raise ValueError(required)
 
         return SecretStr(token_value)
 
     @field_validator("github_token")
     @classmethod
-    def validate_github_token(cls, v: SecretStr | str | None) -> SecretStr | None:
+    def validate_github_token(
+        cls, token: SecretStr | None, info: ValidationInfo
+    ) -> SecretStr | None:
         """Validate GitHub token format and provide helpful error message."""
-        if v is None:
+        required = (
+            "GitHub Personal Access Token is required and cannot be empty. "
+            "Get one at: https://github.com/settings/tokens "
+            "with scopes: repo, read:org. "
+            "Set it as GITHUB_TOKEN environment variable or in .env file."
+        )
+        if token is None:
+            pp = info.data.get("platform_provider")
+            # can rely on this being set because platform_provider is
+            # defined before all tokens
+            if pp == PlatformProvider.GITHUB:
+                raise ValueError(required)
             return None
 
-        # Get the actual value if it's already a SecretStr
-        token_value = v.get_secret_value() if isinstance(v, SecretStr) else v
-
-        if not token_value.strip():
-            raise ValueError(
-                "GitHub Personal Access Token cannot be empty. "
-                "Get one at: https://github.com/settings/tokens "
-                "with scopes: repo, read:org. "
-                "Set it as GITHUB_TOKEN environment variable or in .env file."
-            )
-
-        token_value = token_value.strip()
+        if not (token_value := token.get_secret_value().strip()):
+            raise ValueError(required)
 
         # Allow test tokens (common patterns used in testing)
         test_patterns = ("test", "mock", "fake", "dummy", "example")
@@ -650,9 +659,7 @@ class Config(BaseSettings):
 
         # Validate format for real GitHub tokens
         # GitHub classic tokens start with 'ghp_', fine-grained tokens start with 'github_pat_'
-        if len(token_value) > 20 and not any(
-            pattern in token_value.lower() for pattern in test_patterns
-        ):
+        if len(token_value) > 20:
             if not token_value.startswith(
                 ("ghp_", "github_pat_", "gho_", "ghu_", "ghs_", "ghr_")
             ):
@@ -693,38 +700,18 @@ class Config(BaseSettings):
             )
         return v
 
-    @staticmethod
-    def _extract_secret_value(value: SecretStr | str | None) -> str | None:
-        """
-        Extract the actual string value from a SecretStr or str.
-
-        Helper method to reduce duplication when checking if a secret field
-        is empty. Handles both raw strings (from environment/dict) and
-        SecretStr objects (after Pydantic coercion).
-
-        Args:
-            value: A SecretStr, str, or None value
-
-        Returns:
-            The extracted string value, or None if input was None
-        """
-        if value is None:
-            return None
-        return value.get_secret_value() if isinstance(value, SecretStr) else value
-
     @model_validator(mode="before")
     @classmethod
     def validate_required_fields(cls, data: dict[str, Any]) -> dict[str, Any]:
         """Validate required fields and set default models per provider."""
         if isinstance(data, dict):
             # Auto-detect platform if not explicitly specified
-            if not data.get("platform_provider"):
-                data["platform_provider"] = cls._detect_platform_from_environment()
-
-            # Get platform provider (with auto-detection or explicit value)
-            platform_provider = data.get("platform_provider", PlatformProvider.GITLAB)
+            platform_provider = (
+                data.get("platform_provider") or cls._detect_platform_from_environment()
+            )
             if isinstance(platform_provider, str):
                 platform_provider = PlatformProvider(platform_provider)
+            data["platform_provider"] = platform_provider
 
             # Set default model based on provider if provider specified but model not explicitly set
             # This handles direct Config() construction with different providers
@@ -747,24 +734,9 @@ class Config(BaseSettings):
                 if provider is not None:
                     data["ai_model"] = get_default_model_for_provider(provider)
 
-            # Validate platform-specific token requirements
-            if platform_provider == PlatformProvider.GITLAB:
-                gitlab_token = data.get("gitlab_token")
-                # Check if token is empty (handle both SecretStr and str)
-                token_value = cls._extract_secret_value(gitlab_token)
-                if not gitlab_token or (
-                    token_value
-                    and isinstance(token_value, str)
-                    and not token_value.strip()
-                ):
-                    raise ValueError(
-                        "GitLab Personal Access Token is required for GitLab platform. "
-                        "Get one at: https://gitlab.com/-/profile/personal_access_tokens "
-                        "with scopes: api, read_user, read_repository. "
-                        "Set it as GITLAB_TOKEN environment variable or in .env file."
-                    )
-            elif platform_provider == PlatformProvider.LOCAL:
-                # LOCAL platform doesn't require tokens, but validate git repository
+            # Validate platform-specific requirements
+            if platform_provider == PlatformProvider.LOCAL:
+                # Make sure we're in a git repository
                 import os
                 from pathlib import Path
 
@@ -780,23 +752,10 @@ class Config(BaseSettings):
                         "LOCAL platform requires running from within a git repository. "
                         "Please run the command from a directory that contains a .git folder."
                     )
-            elif platform_provider == PlatformProvider.GITHUB:
-                github_token = data.get("github_token")
-                # Check if token is empty (handle both SecretStr and str)
-                token_value = cls._extract_secret_value(github_token)
-                if not github_token or (
-                    token_value
-                    and isinstance(token_value, str)
-                    and not token_value.strip()
-                ):
-                    raise ValueError(
-                        "GitHub Personal Access Token is required for GitHub platform. "
-                        "Get one at: https://github.com/settings/tokens "
-                        "with scopes: repo, read:org. "
-                        "Set it as GITHUB_TOKEN environment variable or in .env file."
-                    )
 
             # Validate AI provider API key requirements (skip in dry run mode)
+            if data.get("dry_run", False):
+                return data
             ai_provider_value = data.get("ai_provider")
             # Coerce string to enum for comparison, or use default if not provided
             try:
@@ -810,28 +769,25 @@ class Config(BaseSettings):
                 ai_provider = None
 
             if ai_provider and ai_provider in CLOUD_PROVIDERS:
-                # Skip API key validation in dry run mode
-                dry_run = data.get("dry_run", False)
-                if not dry_run:
-                    ai_api_key = data.get("ai_api_key")
-                    # Check if API key is empty (handle both SecretStr and str)
-                    key_value = cls._extract_secret_value(ai_api_key)
-                    if not ai_api_key or (
-                        key_value
-                        and isinstance(key_value, str)
-                        and not key_value.strip()
-                    ):
-                        provider_urls = {
-                            AIProvider.GEMINI: "https://makersuite.google.com/app/apikey",
-                            AIProvider.OPENAI: "https://platform.openai.com/api-keys",
-                            AIProvider.ANTHROPIC: "https://console.anthropic.com/",
-                        }
-                        url = provider_urls.get(ai_provider, "provider website")
-                        raise ValueError(
-                            f"API key is required for cloud provider '{ai_provider.value}'. "
-                            f"Get one at: {url} "
-                            f"Set it as AI_API_KEY environment variable or in .env file."
-                        )
+                ai_api_key = data.get("ai_api_key")
+                # Check if API key is empty (handle both SecretStr and str)
+                ai_api_key = (
+                    ai_api_key.get_secret_value()
+                    if isinstance(ai_api_key, SecretStr)
+                    else ai_api_key
+                )
+                if not ai_api_key or not ai_api_key.strip():
+                    provider_urls = {
+                        AIProvider.GEMINI: "https://makersuite.google.com/app/apikey",
+                        AIProvider.OPENAI: "https://platform.openai.com/api-keys",
+                        AIProvider.ANTHROPIC: "https://console.anthropic.com/",
+                    }
+                    url = provider_urls.get(ai_provider, "provider website")
+                    raise ValueError(
+                        f"API key is required for cloud provider '{ai_provider.value}'. "
+                        f"Get one at: {url} "
+                        f"Set it as AI_API_KEY environment variable or in .env file."
+                    )
 
         return data
 
