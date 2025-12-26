@@ -851,17 +851,20 @@ ai-review:
 ```
 
 **Environment Variables:**
+
+For nested configuration like `skip_review`, use double underscore (`__`) as delimiter:
+
 ```bash
-# Disable via environment variable (overrides YAML config)
-SKIP_REVIEW_ENABLED=false
+# Disable skip review entirely (overrides YAML config)
+SKIP_REVIEW__ENABLED=false
 
 # Force enable documentation-only skipping
-SKIP_DOCUMENTATION_ONLY=true
+SKIP_REVIEW__SKIP_DOCUMENTATION_ONLY=true
 
 # Disable specific features
-SKIP_DEPENDENCY_UPDATES=false
-SKIP_BOT_AUTHORS=false
-SKIP_DRAFT_PRS=false  # Disable draft PR/MR skipping
+SKIP_REVIEW__SKIP_DEPENDENCY_UPDATES=false
+SKIP_REVIEW__SKIP_BOT_AUTHORS=false
+SKIP_REVIEW__SKIP_DRAFT_PRS=false
 ```
 
 #### Examples

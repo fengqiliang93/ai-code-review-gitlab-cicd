@@ -939,6 +939,7 @@ class Config(BaseSettings):
         "env_file_encoding": "utf-8",
         "case_sensitive": False,
         "env_prefix": "",
+        "env_nested_delimiter": "__",  # Support nested models via PARENT__CHILD env vars
         "extra": "ignore",  # Ignore unknown environment variables
     }
 

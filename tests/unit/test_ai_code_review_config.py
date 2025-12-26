@@ -270,3 +270,63 @@ class TestAdaptiveMaxChars:
                     config = Config(ai_provider=provider)
 
                 assert config.max_chars == expected_max_chars
+
+
+class TestNestedEnvVars:
+    """Test nested environment variables with env_nested_delimiter."""
+
+    # Base environment for tests (local platform + ollama to avoid token requirements)
+    BASE_ENV = {
+        "AI_PROVIDER": "ollama",
+        "PLATFORM_PROVIDER": "local",
+    }
+
+    def test_skip_review_enabled_from_env(self) -> None:
+        """Test SKIP_REVIEW__ENABLED env var correctly sets skip_review.enabled."""
+        env = {**self.BASE_ENV, "SKIP_REVIEW__ENABLED": "false"}
+        with patch.dict("os.environ", env, clear=True):
+            config = Config()
+            assert config.skip_review.enabled is False
+
+    def test_skip_review_skip_draft_prs_from_env(self) -> None:
+        """Test SKIP_REVIEW__SKIP_DRAFT_PRS env var correctly sets skip_review.skip_draft_prs."""
+        env = {**self.BASE_ENV, "SKIP_REVIEW__SKIP_DRAFT_PRS": "false"}
+        with patch.dict("os.environ", env, clear=True):
+            config = Config()
+            assert config.skip_review.skip_draft_prs is False
+
+    def test_skip_review_skip_documentation_only_from_env(self) -> None:
+        """Test SKIP_REVIEW__SKIP_DOCUMENTATION_ONLY env var enables documentation skipping."""
+        env = {**self.BASE_ENV, "SKIP_REVIEW__SKIP_DOCUMENTATION_ONLY": "true"}
+        with patch.dict("os.environ", env, clear=True):
+            config = Config()
+            assert config.skip_review.skip_documentation_only is True
+
+    def test_multiple_nested_env_vars(self) -> None:
+        """Test multiple nested env vars work together."""
+        env = {
+            **self.BASE_ENV,
+            "SKIP_REVIEW__ENABLED": "true",
+            "SKIP_REVIEW__SKIP_DRAFT_PRS": "false",
+            "SKIP_REVIEW__SKIP_BOT_AUTHORS": "false",
+            "SKIP_REVIEW__SKIP_DEPENDENCY_UPDATES": "false",
+        }
+        with patch.dict("os.environ", env, clear=True):
+            config = Config()
+            assert config.skip_review.enabled is True
+            assert config.skip_review.skip_draft_prs is False
+            assert config.skip_review.skip_bot_authors is False
+            assert config.skip_review.skip_dependency_updates is False
+
+    def test_nested_env_vars_default_values(self) -> None:
+        """Test nested config has correct defaults when no env vars set."""
+        with patch.dict("os.environ", self.BASE_ENV, clear=True):
+            config = Config()
+            # Verify defaults
+            assert config.skip_review.enabled is True
+            assert config.skip_review.skip_draft_prs is True
+            assert config.skip_review.skip_bot_authors is True
+            assert config.skip_review.skip_dependency_updates is True
+            assert (
+                config.skip_review.skip_documentation_only is False
+            )  # Conservative default
