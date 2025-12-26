@@ -76,10 +76,6 @@ class TestConfigDefaults:
         assert config.ai_provider == AIProvider.GEMINI
 
 
-@pytest.mark.skip(
-    reason="Config file loading not implemented in Config() constructor yet. "
-    "These tests define EXPECTED behavior after refactoring."
-)
 class TestConfigFileOverridesDefaults:
     """Test that config file values override field defaults.
 
@@ -158,18 +154,8 @@ class TestConfigFileOverridesDefaults:
         assert config.log_level == "INFO"
 
 
-@pytest.mark.skip(
-    reason="Config file loading not implemented in Config() constructor yet. "
-    "These tests define EXPECTED behavior after refactoring."
-)
 class TestEnvOverridesConfigFile:
-    """Test that environment variables override config file values.
-
-    NOTE: These tests are SKIPPED because current implementation does NOT
-    load config files in Config() constructor. After refactoring:
-    - Config files will be loaded automatically
-    - Env vars will have HIGHER priority than config file (currently broken)
-    """
+    """Test that environment variables override config file values."""
 
     @pytest.fixture
     def config_dir(self, tmp_path: Path) -> Path:
@@ -332,16 +318,8 @@ class TestCliOverridesEnv:
         assert config.log_level == "DEBUG"
 
 
-@pytest.mark.skip(
-    reason="Config file loading not implemented in Config() constructor yet. "
-    "These tests define EXPECTED behavior after refactoring."
-)
 class TestCliOverridesConfigFile:
-    """Test that CLI arguments override config file values.
-
-    NOTE: These tests are SKIPPED because current implementation does NOT
-    load config files in Config() constructor.
-    """
+    """Test that CLI arguments override config file values."""
 
     @pytest.fixture
     def config_dir(self, tmp_path: Path) -> Path:
@@ -385,17 +363,8 @@ class TestCliOverridesConfigFile:
         assert config.max_tokens == 5000
 
 
-@pytest.mark.skip(
-    reason="Config file loading not implemented in Config() constructor yet. "
-    "These tests define EXPECTED behavior after refactoring."
-)
 class TestFullPriorityChain:
-    """Test complete priority chain with all sources.
-
-    NOTE: These tests are SKIPPED because current implementation does NOT
-    load config files in Config() constructor. These are the KEY tests
-    that verify the full priority chain works correctly.
-    """
+    """Test complete priority chain with all sources."""
 
     @pytest.fixture
     def config_dir(self, tmp_path: Path) -> Path:
@@ -511,16 +480,8 @@ class TestConfigIsolation:
         assert os.environ.get("_TEST_ISOLATION_VAR") is None
 
 
-@pytest.mark.skip(
-    reason="Config file loading not implemented in Config() constructor yet. "
-    "These tests define EXPECTED behavior after refactoring."
-)
 class TestNoConfigFileFlag:
-    """Test --no-config-file behavior.
-
-    NOTE: These tests are SKIPPED because current implementation only
-    processes no_config_file in from_cli_args(), not in Config() constructor.
-    """
+    """Test --no-config-file behavior."""
 
     @pytest.fixture
     def config_dir(self, tmp_path: Path) -> Path:
@@ -564,16 +525,8 @@ class TestNoConfigFileFlag:
         assert config.temperature == 0.0  # Default
 
 
-@pytest.mark.skip(
-    reason="Config file loading not implemented in Config() constructor yet. "
-    "These tests define EXPECTED behavior after refactoring."
-)
 class TestExplicitConfigFile:
-    """Test --config-file with explicit path.
-
-    NOTE: These tests are SKIPPED because current implementation only
-    processes config_file in from_cli_args(), not in Config() constructor.
-    """
+    """Test --config-file with explicit path."""
 
     def test_explicit_config_file_used(
         self,
@@ -608,3 +561,104 @@ class TestExplicitConfigFile:
                 config_file=str(nonexistent),
                 **BYPASS_VALIDATION,
             )
+
+
+class TestConfigFileEnvVars:
+    """Test CONFIG_FILE and NO_CONFIG_FILE environment variables.
+
+    These tests verify that the config file bootstrap variables work correctly
+    when set via environment variables (not just CLI arguments).
+    """
+
+    def test_config_file_env_var_loads_config(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+    ) -> None:
+        """CONFIG_FILE env var should load the specified config file."""
+        # Create custom config file
+        custom_config = tmp_path / "custom.yml"
+        custom_config.write_text(
+            yaml.dump(
+                {
+                    "temperature": 0.77,
+                    "platform_provider": "local",
+                    "ai_provider": "ollama",
+                }
+            )
+        )
+
+        # Set CONFIG_FILE env var
+        monkeypatch.setenv("CONFIG_FILE", str(custom_config))
+
+        config = Config()
+
+        assert config.temperature == 0.77
+        assert config.config_file == str(custom_config)
+
+    def test_no_config_file_env_var_ignores_config(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+    ) -> None:
+        """NO_CONFIG_FILE=true env var should ignore config files."""
+        # Create config file in .ai_review directory
+        config_dir = tmp_path / ".ai_review"
+        config_dir.mkdir()
+        config_path = config_dir / "config.yml"
+        config_path.write_text(
+            yaml.dump(
+                {
+                    "temperature": 1.5,
+                    "platform_provider": "local",
+                    "ai_provider": "ollama",
+                }
+            )
+        )
+
+        # Change to temp directory and set NO_CONFIG_FILE
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setenv("NO_CONFIG_FILE", "true")
+
+        config = Config(**BYPASS_VALIDATION)
+
+        # Should use default, not config file value
+        assert config.temperature == 0.0
+
+    def test_cli_config_file_overrides_env_var(
+        self,
+        tmp_path: Path,
+        monkeypatch: MonkeyPatch,
+    ) -> None:
+        """CLI config_file argument should override CONFIG_FILE env var."""
+        # Create two config files with different temperatures
+        env_config = tmp_path / "env.yml"
+        env_config.write_text(
+            yaml.dump(
+                {
+                    "temperature": 0.5,
+                    "platform_provider": "local",
+                    "ai_provider": "ollama",
+                }
+            )
+        )
+
+        cli_config = tmp_path / "cli.yml"
+        cli_config.write_text(
+            yaml.dump(
+                {
+                    "temperature": 0.9,
+                    "platform_provider": "local",
+                    "ai_provider": "ollama",
+                }
+            )
+        )
+
+        # Set env var to one config, but pass different via CLI
+        monkeypatch.setenv("CONFIG_FILE", str(env_config))
+
+        config = Config(config_file=str(cli_config))
+
+        # CLI should win (priority: CLI > Env)
+        assert config.temperature == 0.9
+        assert config.config_file == str(cli_config)

@@ -16,8 +16,9 @@ from pydantic import (
     field_validator,
     model_validator,
 )
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
+from ai_code_review.models.settings_sources import ConfigFileSettingsSource
 from ai_code_review.utils.constants import MAX_COMMENTS_TO_FETCH
 
 # Default file exclusion patterns - defined once to avoid duplication
@@ -939,6 +940,65 @@ class Config(BaseSettings):
         "env_prefix": "",
         "extra": "ignore",  # Ignore unknown environment variables
     }
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """Customise settings sources priority.
+
+        Priority order (highest to lowest) - OPTIMIZED FOR CI/CD:
+        1. init_settings - CLI arguments passed to constructor (highest priority)
+        2. env_settings - Environment variables (CI/CD configuration)
+        3. dotenv_settings - .env file (local development)
+        4. config_file_settings - YAML config file (.ai_review/config.yml)
+        5. field defaults (implicit, not in tuple)
+
+        This order ensures that:
+        - CLI arguments always win (manual override)
+        - Environment variables override config files (CI/CD friendly)
+        - Config files provide project-level defaults
+        - Field defaults are the fallback
+
+        Args:
+            settings_cls: The settings class
+            init_settings: Source for constructor arguments
+            env_settings: Source for environment variables
+            dotenv_settings: Source for .env file
+            file_secret_settings: Source for secrets (not used)
+
+        Returns:
+            Tuple of settings sources in priority order
+        """
+        # Get config file path from init_settings if provided
+        # This allows --config-file CLI option to work
+        init_data = init_settings()
+        config_path = init_data.get("config_file")
+        no_config_file = init_data.get("no_config_file", False)
+
+        sources: list[PydanticBaseSettingsSource] = [
+            init_settings,
+            env_settings,
+            dotenv_settings,
+        ]
+
+        # Add config file source unless disabled
+        if not no_config_file:
+            sources.append(
+                ConfigFileSettingsSource(
+                    settings_cls,
+                    config_path=config_path,
+                    require_exists=config_path
+                    is not None,  # Require if explicitly specified
+                )
+            )
+
+        return tuple(sources)
 
     def get_effective_repository_path(self) -> str | None:
         """Get effective repository path from CI environment or explicit config."""
