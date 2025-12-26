@@ -10,7 +10,7 @@ packages = ["src/ai_code_review", "src/context_generator"]
 
 [project]
 name = "ai-code-review-cli"
-version = "2.0.0"
+version = "2.1.0"
 description = "AI-powered code review tool with local Git, remote MR/PR analysis, and CI integration (GitLab or GitHub)"
 readme = "README.md"
 requires-python = ">=3.12"
