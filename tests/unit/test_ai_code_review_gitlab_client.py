@@ -15,15 +15,12 @@ from ai_code_review.utils.platform_exceptions import GitLabAPIError
 
 
 @pytest.fixture
-def test_config(monkeypatch) -> Config:
-    """Test configuration isolated from environment variables."""
-    from ai_code_review.models.config import AIProvider
+def test_config() -> Config:
+    """Test configuration isolated from environment variables.
 
-    # Clear CI environment variables that might interfere
-    monkeypatch.delenv("CI_SERVER_URL", raising=False)
-    monkeypatch.delenv("GITHUB_API_URL", raising=False)
-    monkeypatch.delenv("CI_PROJECT_PATH", raising=False)
-    monkeypatch.delenv("CI_MERGE_REQUEST_IID", raising=False)
+    Note: Environment isolation is handled by conftest.clean_config_environment fixture.
+    """
+    from ai_code_review.models.config import AIProvider
 
     return Config(
         platform_provider=PlatformProvider.GITLAB,

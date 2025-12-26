@@ -35,20 +35,17 @@ class DummyPlatformClient(BasePlatformClient):
 
 
 @pytest.fixture
-def test_config(monkeypatch) -> Config:
-    """Test configuration isolated from environment variables."""
-    # Set required environment variables for Anthropic
-    monkeypatch.setenv("AI_API_KEY", "test_key")
-    monkeypatch.setenv("GITLAB_TOKEN", "test_token")
-    monkeypatch.setenv("GITLAB_URL", "https://gitlab.com")
+def test_config() -> Config:
+    """Test configuration isolated from environment variables.
 
+    Note: Environment isolation is handled by conftest.clean_config_environment fixture.
+    """
     return Config(
         platform_provider=PlatformProvider.GITLAB,
         gitlab_url="https://gitlab.com",
         gitlab_token="test_token",
         ai_provider=AIProvider.ANTHROPIC,
-        project_id="test/project",
-        mr_iid=123,
+        ai_api_key="test_key",  # Required for Anthropic
         exclude_patterns=["*.lock", "*.min.js"],
         max_files=10,
     )

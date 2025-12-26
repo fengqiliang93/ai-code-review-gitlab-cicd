@@ -17,59 +17,6 @@ from ai_code_review.models.platform import (
 from ai_code_review.models.review import CodeReview, FileReview, ReviewResult
 
 
-def clear_config_env_vars(monkeypatch: MonkeyPatch) -> None:
-    """Clear all configuration-related environment variables and disable .env file for test isolation."""
-    # Clear environment variables
-    env_vars_to_clear = [
-        "PLATFORM_PROVIDER",
-        "GITLAB_URL",
-        "GITLAB_TOKEN",
-        "GITHUB_URL",
-        "GITHUB_TOKEN",
-        "AI_PROVIDER",
-        "AI_MODEL",
-        "AI_API_KEY",
-        "SSL_VERIFY",
-        "SSL_CERT_PATH",
-        "REPOSITORY_PATH",
-        "PULL_REQUEST_NUMBER",
-        "SERVER_URL",
-        "CI_PROJECT_PATH",
-        "CI_MERGE_REQUEST_IID",
-        "CI_SERVER_URL",
-        "GITHUB_REPOSITORY",  # GitHub Actions auto-detection
-        "GITHUB_API_URL",  # GitHub Actions API URL
-        "GITLAB_CI",  # GitLab CI detection
-        "GITHUB_ACTIONS",  # GitHub Actions detection
-        "TEMPERATURE",
-        "MAX_TOKENS",
-        "HTTP_TIMEOUT",
-        "OLLAMA_BASE_URL",
-        "MAX_CHARS",
-        "MAX_FILES",
-        "LANGUAGE_HINT",
-        "DRY_RUN",
-        "BIG_DIFFS",
-        "LOG_LEVEL",
-        "ENABLE_PROJECT_CONTEXT",
-        "PROJECT_CONTEXT_FILE",
-    ]
-    for var in env_vars_to_clear:
-        monkeypatch.delenv(var, raising=False)
-
-    # Disable .env file loading by pointing to a non-existent file
-    # This prevents pydantic_settings from reading the actual .env file
-    monkeypatch.setattr(
-        "ai_code_review.models.config.Config.model_config",
-        {
-            "env_file": ".env.nonexistent",
-            "env_file_encoding": "utf-8",
-            "case_sensitive": False,
-            "env_prefix": "",
-        },
-    )
-
-
 class TestConfig:
     """Test configuration model."""
 
@@ -77,9 +24,7 @@ class TestConfig:
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test creating config with only required fields for Ollama."""
-        # Clear environment variables that could interfere with test isolation
-        clear_config_env_vars(monkeypatch)
-
+        # Note: Environment isolation handled by conftest.clean_config_environment
         # Use Ollama to avoid API key requirement
         config = Config(
             gitlab_token="test_token",
@@ -111,11 +56,8 @@ class TestConfig:
         assert config.ai_model == "gemini-2.5-pro"
         assert config.ai_api_key.get_secret_value() == "test_api_key"
 
-    def test_config_github_platform(self, monkeypatch: MonkeyPatch) -> None:
+    def test_config_github_platform(self) -> None:
         """Test config with GitHub platform."""
-        # Clear environment variables to avoid interference
-        clear_config_env_vars(monkeypatch)
-
         config = Config(
             platform_provider=PlatformProvider.GITHUB,
             github_token="ghp_test_token",
@@ -131,10 +73,8 @@ class TestConfig:
         assert config.ai_provider == AIProvider.GEMINI
         assert config.ai_model == "gemini-2.5-pro"
 
-    def test_config_ai_model_parameters(self, monkeypatch: MonkeyPatch) -> None:
+    def test_config_ai_model_parameters(self) -> None:
         """Test AI model parameter configuration."""
-        clear_config_env_vars(monkeypatch)
-
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
@@ -146,10 +86,8 @@ class TestConfig:
         assert config.temperature == 0.5
         assert config.max_tokens == 2048
 
-    def test_dry_run_defaults_false(self, monkeypatch: MonkeyPatch) -> None:
+    def test_dry_run_defaults_false(self) -> None:
         """Test that dry_run defaults to False."""
-        clear_config_env_vars(monkeypatch)
-
         # Use Ollama to avoid API key requirement
         config = Config(
             gitlab_token="test_token",
@@ -354,18 +292,11 @@ DRY_RUN=true
                 log_level="INVALID",
             )
 
-    def test_config_ci_mode_detection(self, monkeypatch: MonkeyPatch) -> None:
-        """Test CI mode detection."""
-        # Clear all CI environment variables to ensure clean test
-        ci_vars_to_clear = [
-            "CI_PROJECT_PATH",
-            "CI_MERGE_REQUEST_IID",
-            "CI_SERVER_URL",
-            "GITLAB_CI",
-        ]
-        for var in ci_vars_to_clear:
-            monkeypatch.delenv(var, raising=False)
+    def test_config_ci_mode_detection(self) -> None:
+        """Test CI mode detection.
 
+        Note: Environment isolation handled by conftest.clean_config_environment.
+        """
         # Not CI mode (missing CI variables)
         config = Config(
             gitlab_token="test",
@@ -393,19 +324,11 @@ DRY_RUN=true
         )
         assert config.is_ci_mode()
 
-    def test_config_effective_values(self, monkeypatch: MonkeyPatch) -> None:
-        """Test effective value getters for CI integration."""
-        # Clear ALL CI environment variables to avoid contamination from real CI
-        ci_vars_to_clear = [
-            "CI_PROJECT_PATH",  # GitLab CI
-            "CI_MERGE_REQUEST_IID",  # GitLab CI
-            "CI_SERVER_URL",  # GitLab CI
-            "GITHUB_REPOSITORY",  # GitHub Actions
-            "GITHUB_API_URL",  # GitHub Actions
-        ]
-        for var in ci_vars_to_clear:
-            monkeypatch.delenv(var, raising=False)
+    def test_config_effective_values(self) -> None:
+        """Test effective value getters for CI integration.
 
+        Note: Environment isolation handled by conftest.clean_config_environment.
+        """
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
@@ -425,8 +348,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test platform auto-detection for GitLab CI."""
-        clear_config_env_vars(monkeypatch)
-
         # Set GitLab CI environment
         monkeypatch.setenv("GITLAB_CI", "true")
         monkeypatch.setenv("CI_PROJECT_PATH", "group/project")
@@ -443,8 +364,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test platform auto-detection for GitHub Actions."""
-        clear_config_env_vars(monkeypatch)
-
         # Set GitHub Actions environment
         monkeypatch.setenv("GITHUB_ACTIONS", "true")
         monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
@@ -461,8 +380,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test platform auto-detection with GITHUB_REPOSITORY only (fallback detection)."""
-        clear_config_env_vars(monkeypatch)
-
         # Set only GitHub repository (fallback case - data available but no explicit CI flag)
         monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
 
@@ -476,8 +393,6 @@ DRY_RUN=true
 
     def test_config_platform_explicit_override(self, monkeypatch: MonkeyPatch) -> None:
         """Test that explicit platform specification overrides auto-detection."""
-        clear_config_env_vars(monkeypatch)
-
         # Set GitHub environment but force GitLab
         monkeypatch.setenv("GITHUB_ACTIONS", "true")
         monkeypatch.setenv("GITHUB_REPOSITORY", "owner/repo")
@@ -495,8 +410,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test platform auto-detection falls back to GitLab when no CI detected."""
-        clear_config_env_vars(monkeypatch)
-
         # No CI environment variables set
         config = Config(
             gitlab_token="test",
@@ -510,8 +423,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test platform auto-detection handles dirty environments safely."""
-        clear_config_env_vars(monkeypatch)
-
         # Dirty environment: CI flag but no data (should fallback to default)
         monkeypatch.setenv("GITHUB_ACTIONS", "true")
         # NO GITHUB_REPOSITORY - dirty environment
@@ -525,20 +436,11 @@ DRY_RUN=true
         # Should fallback to GitLab since no usable GitHub data
         assert config.platform_provider == PlatformProvider.GITLAB
 
-    def test_config_effective_values_fallback(self, monkeypatch: MonkeyPatch) -> None:
-        """Test fallback to regular values when CI vars not available."""
-        # Clear all CI environment variables to ensure clean test
-        ci_vars_to_clear = [
-            "CI_PROJECT_PATH",
-            "CI_MERGE_REQUEST_IID",
-            "CI_SERVER_URL",
-            "GITLAB_CI",
-            "GITHUB_REPOSITORY",  # Clear GitHub vars too
-            "GITHUB_API_URL",
-        ]
-        for var in ci_vars_to_clear:
-            monkeypatch.delenv(var, raising=False)
+    def test_config_effective_values_fallback(self) -> None:
+        """Test fallback to regular values when CI vars not available.
 
+        Note: Environment isolation handled by conftest.clean_config_environment.
+        """
         config = Config(
             gitlab_token="test",
             ai_provider=AIProvider.OLLAMA,  # Use Ollama to avoid API key requirement
@@ -607,10 +509,8 @@ DRY_RUN=true
                 ai_api_key="test_key",
             )
 
-    def test_ssl_configuration_defaults(self, monkeypatch: MonkeyPatch) -> None:
+    def test_ssl_configuration_defaults(self) -> None:
         """Test SSL configuration defaults."""
-        clear_config_env_vars(monkeypatch)
-
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
@@ -620,10 +520,8 @@ DRY_RUN=true
         assert config.ssl_verify is True
         assert config.ssl_cert_path is None
 
-    def test_ssl_configuration_custom_values(self, monkeypatch: MonkeyPatch) -> None:
+    def test_ssl_configuration_custom_values(self) -> None:
         """Test SSL configuration with custom values."""
-        clear_config_env_vars(monkeypatch)
-
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
@@ -638,8 +536,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test SSL cert path validation with non-existent file."""
-        clear_config_env_vars(monkeypatch)
-
         with pytest.raises(ValueError, match="SSL certificate file not found"):
             Config(
                 gitlab_token="test_token",
@@ -652,8 +548,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test SSL cert path validation with empty path."""
-        clear_config_env_vars(monkeypatch)
-
         with pytest.raises(ValueError, match="SSL certificate path cannot be empty"):
             Config(
                 gitlab_token="test_token",
@@ -666,8 +560,6 @@ DRY_RUN=true
         self, tmp_path: Path, monkeypatch: MonkeyPatch
     ) -> None:
         """Test SSL cert path validation with valid file."""
-        clear_config_env_vars(monkeypatch)
-
         # Create a temporary certificate file
         cert_file = tmp_path / "test_cert.pem"
         cert_file.write_text(
@@ -688,8 +580,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test that Gemini model is assigned automatically when no provider/model specified."""
-        clear_config_env_vars(monkeypatch)
-
         # Gemini is a cloud provider, so it needs an API key
         config = Config(gitlab_token="test_token", ai_api_key="test_api_key")
 
@@ -706,8 +596,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test that model is assigned automatically for explicitly specified provider."""
-        clear_config_env_vars(monkeypatch)
-
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.ANTHROPIC,
@@ -722,8 +610,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test that enable_project_context defaults to True."""
-        clear_config_env_vars(monkeypatch)
-
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
@@ -735,8 +621,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test that enable_project_context can be disabled."""
-        clear_config_env_vars(monkeypatch)
-
         # Via constructor
         config = Config(
             gitlab_token="test_token",
@@ -759,8 +643,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test that project_context_file has correct default value."""
-        clear_config_env_vars(monkeypatch)
-
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OLLAMA,
@@ -772,8 +654,6 @@ DRY_RUN=true
         self, monkeypatch: MonkeyPatch
     ) -> None:
         """Test that project_context_file can be customized."""
-        clear_config_env_vars(monkeypatch)
-
         # Via constructor
         config = Config(
             gitlab_token="test_token",
