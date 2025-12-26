@@ -118,7 +118,7 @@ You can also analyze existing MRs/PRs from your terminal.
 ai-code-review group/project 123
 
 # GitHub PR
-ai-code-review --platform github owner/repo 456
+ai-code-review --platform-provider github owner/repo 456
 
 # Save to file
 ai-code-review group/project 123 -o review.md
@@ -154,7 +154,7 @@ export AI_API_KEY=your_gemini_api_key_here
 
 The tool supports **4 configuration methods** with the following priority:
 
-1. **🔴 CLI Arguments** (highest priority) - `--provider anthropic --model claude-sonnet-4-5`
+1. **🔴 CLI Arguments** (highest priority) - `--ai-provider anthropic --ai-model claude-sonnet-4-5`
 2. **🟡 Environment Variables** - `export AI_PROVIDER=anthropic`
 3. **🟢 Configuration File** - `.ai_review/config.yml`
 4. **⚪ Field Defaults** (lowest priority) - Built-in defaults
@@ -198,8 +198,8 @@ AI_API_KEY=your_gemini_api_key_here
 
 ```bash
 # Different AI providers
-ai-code-review project/123 --provider anthropic  # Claude
-ai-code-review project/123 --provider ollama     # Local Ollama
+ai-code-review project/123 --ai-provider anthropic  # Claude
+ai-code-review project/123 --ai-provider ollama     # Local Ollama
 
 # Custom server URLs
 ai-code-review project/123 --gitlab-url https://gitlab.company.com
@@ -221,10 +221,10 @@ export TEAM_CONTEXT_FILE=https://gitlab.com/org/standards/-/raw/main/review.md
 ai-code-review --local
 
 # Or use CLI option
-ai-code-review project/123 --team-context https://company.com/standards/review.md --post
+ai-code-review project/123 --team-context-file https://company.com/standards/review.md --post
 
 # Local team context file
-ai-code-review --team-context ../team-standards.md --local
+ai-code-review --team-context-file ../team-standards.md --local
 ```
 
 **Use cases:**

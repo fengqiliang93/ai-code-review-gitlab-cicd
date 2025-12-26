@@ -70,7 +70,7 @@ mkdir -p .ai_review && cp .ai_review/config.yml.example .ai_review/config.yml
 **Required Tokens** (edit .env or config.yml):
 - `GITLAB_TOKEN`: For GitLab MRs (not needed for `--local`)
 - `GITHUB_TOKEN`: For GitHub PRs (not needed for `--local`)
-- `AI_API_KEY`: For cloud providers (not needed for `--provider ollama`)
+- `AI_API_KEY`: For cloud providers (not needed for `--ai-provider ollama`)
 - **LOCAL workflow**: Only needs Git repository (no tokens required)
 
 ### Code Quality & Testing
@@ -100,10 +100,10 @@ ai-code-review --health-check
 # LOCAL WORKFLOW - Review uncommitted/unpushed changes
 ai-code-review --local                                   # Compare against main
 ai-code-review --local --target-branch develop           # Compare against develop
-ai-code-review --local --provider ollama --output-file review.md
+ai-code-review --local --ai-provider ollama --output-file review.md
 
 # REMOTE WORKFLOW - Analyze existing MRs/PRs
-ai-code-review group/project 123 --provider ollama --dry-run           # GitLab MR
+ai-code-review group/project 123 --ai-provider ollama --dry-run           # GitLab MR
 ai-code-review --owner user --repo project --pr-number 456 --dry-run   # GitHub PR
 
 # CI/CD WORKFLOW - Automated reviews (auto-detects platform)
@@ -111,13 +111,13 @@ ai-code-review --post                                    # GitLab or GitHub CI
 AI_API_KEY=your_key ai-code-review --post                # With cloud provider
 
 # NEW v1.15.0: Team context and synthesis options
-ai-code-review group/project 123 --team-context https://company.com/standards.md
-ai-code-review --local --team-context ../org-standards.md
+ai-code-review group/project 123 --team-context-file https://company.com/standards.md
+ai-code-review --local --team-context-file ../org-standards.md
 ENABLE_REVIEW_SYNTHESIS=false ai-code-review --post      # Skip comment synthesis
 
 # FORMAT OPTIONS
 ai-code-review group/project 123 --no-mr-summary         # Compact format
-ai-code-review --local --provider gemini                 # Local with cloud AI
+ai-code-review --local --ai-provider gemini                 # Local with cloud AI
 
 # Context Generation (separate tool for creating project context)
 ai-generate-context                                    # Generate .ai_review/context.md
@@ -127,7 +127,7 @@ ai-generate-context --provider ollama                  # Use local AI for genera
 # Context7 Integration (enhanced library documentation)
 # Set CONTEXT7_API_KEY environment variable to enable
 ai-generate-context --enable-context7                  # Include Context7 docs
-ai-code-review --local --provider gemini               # Reviews automatically use Context7 if enabled
+ai-code-review --local --ai-provider gemini               # Reviews automatically use Context7 if enabled
 ```
 
 ## High-Level Architecture
@@ -148,7 +148,7 @@ An **AI-powered CLI tool** for automated code reviews supporting:
 ### Core Design Principles
 
 **1. Multi-Modal AI Strategy**:
-- Local Dev: Ollama + `qwen2.5-coder:7b` (free, no API keys)
+- Local Dev: Ollama + `qwen2.5-coder:14b` (free, no API keys)
 - Production/CI: Gemini `gemini-3-pro-preview` (default)
 - Synthesis: Fast models (Gemini Flash, Claude Haiku) for comment preprocessing
 - Quality: Claude Sonnet 4 for critical reviews
@@ -216,7 +216,7 @@ Arguments    Environment         ├─ GitHub Client ─┤  Context Prep   Lan
 **Priority Order**: `CLI args > Environment vars > Config file > Defaults`
 
 **Configuration Methods** (choose one or combine):
-1. CLI arguments: `--provider gemini --model gemini-3-pro-preview`
+1. CLI arguments: `--ai-provider gemini --ai-model gemini-3-pro-preview`
 2. Environment variables: `AI_PROVIDER=gemini AI_MODEL=gemini-3-pro-preview`
 3. YAML config file: `.ai_review/config.yml` (team-shareable)
 4. Defaults: Auto-selected per provider
@@ -225,7 +225,7 @@ Arguments    Environment         ├─ GitHub Client ─┤  Context Prep   Lan
 
 ```bash
 # Local Git + Ollama (no tokens, works offline)
-ai-code-review --local --provider ollama
+ai-code-review --local --ai-provider ollama
 
 # Remote + Cloud AI (tokens required)
 GITLAB_TOKEN=glpat_xxx AI_API_KEY=your_key ai-code-review group/project 123
@@ -350,7 +350,7 @@ def get_ai_model(self) -> str:
 ```bash
 ENABLE_REVIEW_CONTEXT=true          # Fetch previous comments (default)
 ENABLE_REVIEW_SYNTHESIS=true        # LLM synthesis (default)
-SYNTHESIS_MODEL=gemini-2.5-flash    # Fast model override (optional)
+SYNTHESIS_MODEL=gemini-3-flash-preview    # Fast model override (optional)
 MAX_COMMENTS_TO_FETCH=30            # API limit (default)
 ```
 
@@ -371,7 +371,7 @@ MAX_COMMENTS_TO_FETCH=30            # API limit (default)
 **Configuration**:
 ```bash
 # CLI option
-ai-code-review group/project 123 --team-context https://company.com/standards.md
+ai-code-review group/project 123 --team-context-file https://company.com/standards.md
 
 # Environment variable
 TEAM_CONTEXT_FILE=https://company.com/review-guidelines.md

@@ -124,7 +124,7 @@ Before running remotely, ensure you have:
 AI_API_KEY=your_key ai-code-review group/project 123
 
 # GitHub PR analysis
-AI_API_KEY=your_key ai-code-review --platform github owner/repo 456
+AI_API_KEY=your_key ai-code-review --platform-provider github owner/repo 456
 
 # With custom settings
 ai-code-review group/project 123 \
@@ -143,7 +143,7 @@ ai-code-review group/project 123 --no-mr-summary
 AI_API_KEY=your_key ai-code-review group/project 123 --post
 
 # GitHub PR - post review
-AI_API_KEY=your_key ai-code-review --platform github owner/repo 456 --post
+AI_API_KEY=your_key ai-code-review --platform-provider github owner/repo 456 --post
 ```
 
 ## 🤖 CI Integration
@@ -201,7 +201,7 @@ jobs:
 
 **Setup Requirements:**
 
-**Note:** The platform (GitLab/GitHub) is **automatically detected** from CI/CD environment variables. No need to specify `--platform` in workflows!
+**Note:** The platform (GitLab/GitHub) is **automatically detected** from CI/CD environment variables. No need to specify `--platform-provider` in workflows!
 
 1. **Create Platform Access Token:**
 
@@ -1080,9 +1080,9 @@ Web API for user management built with FastAPI and PostgreSQL.
 ENABLE_PROJECT_CONTEXT=true/false
 
 # CLI flags
-ai-code-review --project-context project/123     # Enable explicitly
-ai-code-review --no-project-context project/123  # Disable explicitly
-ai-code-review --context-file docs/ai-context.md project/123  # Custom file path
+ai-code-review --enable-project-context project/123     # Enable explicitly
+ai-code-review --no-project-context project/123          # Disable explicitly
+ai-code-review --project-context-file docs/ai-context.md project/123  # Custom file path
 
 # Output options
 ai-code-review project/123 -o review.md          # Save to file
@@ -1118,7 +1118,7 @@ export TEAM_CONTEXT_FILE=../team-standards.md
 ai-code-review --local
 
 # Or use CLI option
-ai-code-review group/project 123 --team-context ../team-standards.md --post
+ai-code-review group/project 123 --team-context-file ../team-standards.md --post
 ```
 
 **Option 2: Remote Team Context (Recommended for Teams)**
@@ -1131,7 +1131,7 @@ export TEAM_CONTEXT_FILE=https://gitlab.com/myorg/standards/-/raw/main/review-co
 ai-code-review group/project 123 --post
 
 # Or use CLI option
-ai-code-review --local --team-context https://company.com/standards/review.md
+ai-code-review --local --team-context-file https://company.com/standards/review.md
 ```
 
 **Example Team Context File:**
@@ -1179,8 +1179,8 @@ This allows teams to maintain organization-wide standards while individual proje
 **CLI:**
 ```bash
 # Both team and project context
-ai-code-review --team-context https://company.com/standards.md \
-               --context-file .ai_review/project.md \
+ai-code-review --team-context-file https://company.com/standards.md \
+               --project-context-file .ai_review/project.md \
                group/project 123 --post
 ```
 

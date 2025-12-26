@@ -102,7 +102,7 @@ tests/
 ### Development Conventions
 - **Naming:** Classes use `PascalCase` (e.g., `ReviewEngine`, `ContextResult`). Functions, methods, and variables use `snake_case` (e.g., `_resolve_project_params`). Internal helper functions are prefixed with a single underscore (`_get_enum_value`). Constants are `UPPER_SNAKE_CASE` (e.g., `AUTO_BIG_DIFFS_THRESHOLD_CHARS`).
 - **Module Structure:** The project follows a `src` layout. Code is organized into feature-based packages (`ai_code_review`, `context_generator`). Within these, modules are separated by responsibility (`core`, `models`, `providers`, `utils`), promoting a clear separation of concerns.
-- **Configuration:** Configuration is centralized in `src/ai_code_review/models/config.py` using `pydantic_settings.BaseSettings`. This provides strongly-typed, validated configuration that can be loaded from environment variables.
+- **Configuration:** Configuration is centralized in `src/ai_code_review/models/config.py` using `pydantic_settings.BaseSettings` with a custom `settings_customise_sources` implementation. Priority order: CLI args > Environment variables > .env file > YAML config file > field defaults. The `ConfigFileSettingsSource` in `models/settings_sources.py` handles YAML config loading.
 - **Testing:** The `tests/` directory is structured with separate `unit/` and `integration/` subdirectories, indicating a clear distinction between testing components in isolation and testing their interactions. The presence of `conftest.py` implies the use of `pytest` and its fixture system.
 
 ## Code Review Focus Areas
@@ -240,6 +240,13 @@ tests/
     *   **Impact**: Breaks layered config - provider/model mismatches
     *   **Solution**: Use `None` default + getter method pattern
     *   **Example**: `ai_model: str | None = None` with `def get_ai_model(self) -> str`
+
+*   **❌ Manual config file loading or custom layering logic**:
+    *   **Problem**: The project uses Pydantic Settings' native `settings_customise_sources` for config priority
+    *   **Impact**: Manual YAML loading bypasses the established priority (CLI > Env > .env > File > Defaults)
+    *   **Solution**: Use `Config.from_cli_args(kwargs)` from CLI, or `Config(field=value)` for programmatic use
+    *   **Implementation**: `ConfigFileSettingsSource` in `models/settings_sources.py` handles YAML loading
+    *   **Note**: The old `from_layered_config()` and `_load_config_file_if_enabled()` methods were removed
 
 *   **❌ Introducing aiohttp when httpx is sufficient**:
     *   **Problem**: Adds unnecessary dependency and inconsistency

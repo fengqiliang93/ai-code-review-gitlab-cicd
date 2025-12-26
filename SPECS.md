@@ -191,8 +191,7 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 - ✅ **Priority Order**: CLI args > Env vars > Config file > Field defaults
 
 **Performance Optimizations:**
-- ✅ Lazy imports (`yaml`, `pathlib.Path`) - only loaded when needed
-- ✅ Zero overhead when config files are disabled
+- ✅ Native Pydantic Settings v2 with `settings_customise_sources`
 - ✅ Efficient file existence checks before parsing
 - ✅ Adaptive context windows and file filtering
 - ✅ Comprehensive logging configuration
@@ -244,8 +243,8 @@ Full multi-platform support for GitLab, GitHub, and Local Git repositories.
 **Implemented:**
 - ✅ **Standard Context File**: `.ai_review/project.md` - project info, stack, architecture, style guides
 - ✅ **CI/CD Configuration**: Environment variable `ENABLE_PROJECT_CONTEXT=true/false` (default: true)
-- ✅ **CLI Configuration**: `--project-context` / `--no-project-context` flags
-- ✅ **Custom Path Mode**: Specify custom path within repo via `--context-file` or env var `PROJECT_CONTEXT_FILE`
+- ✅ **CLI Configuration**: `--enable-project-context` / `--no-project-context` flags
+- ✅ **Custom Path Mode**: Specify custom path within repo via `--project-context-file` or env var `PROJECT_CONTEXT_FILE`
 - ✅ **Automatic Loading**: Context loaded automatically if file exists and feature enabled
 - ✅ **Safe Error Handling**: Graceful fallback if file can't be read
 - ✅ **Context Application**: Project context integrated into AI prompts for enhanced reviews
@@ -668,8 +667,11 @@ ai-code-review/
 │   │   ├── models/                   # Pydantic models
 │   │   │   ├── __init__.py
 │   │   │   ├── config.py             # Configuration models with platform auto-detection
+│   │   │   ├── constants.py          # Configuration constants and defaults
 │   │   │   ├── platform.py           # Platform-agnostic data models (GitLab + GitHub + Local)
-│   │   │   └── review.py             # Review Pydantic models (structured output schemas)
+│   │   │   ├── review.py             # Review Pydantic models (structured output schemas)
+│   │   │   ├── settings_sources.py   # Custom Pydantic settings sources (YAML config)
+│   │   │   └── validation.py         # Custom validators for configuration
 │   │   ├── core/                     # Core business logic
 │   │   │   ├── __init__.py
 │   │   │   ├── base_platform_client.py   # Abstract platform client interface
@@ -754,7 +756,7 @@ ai-code-review/
 - Pydantic models for type-safe configuration and structured LLM output (v2.0)
 - Environment variable loading with validation
 - CLI argument parsing and merging
-- Support for config files (TOML/YAML)
+- Support for YAML config files via Pydantic Settings
 
 #### Platform Integration
 
@@ -959,11 +961,14 @@ Platform Options:
   --pr-number INTEGER         GitHub PR number
 
 AI Provider Options:
-  --provider [ollama|gemini|anthropic]  AI provider to use (gemini default)
-  --model TEXT                AI model name (provider-specific defaults)
-  --ollama-url TEXT           Ollama server URL (http://localhost:11434 default)
+  --ai-provider [ollama|gemini|anthropic]  AI provider to use (gemini default)
+  --ai-model TEXT             AI model name (provider-specific defaults)
+  --ollama-base-url TEXT      Ollama server URL (http://localhost:11434 default)
   --temperature FLOAT         AI temperature 0.0-2.0 (0.1 default)
   --max-tokens INTEGER        Maximum AI response tokens (8000 default)
+
+  Legacy aliases (for backward compatibility):
+    --provider, --model, --ollama-url
 
 Processing Options:
   --language-hint TEXT        Programming language hint
@@ -1064,7 +1069,7 @@ ai-code-review --owner "$GITHUB_REPOSITORY_OWNER" --repo "$GITHUB_REPOSITORY_NAM
 
 - Project setup with modern Python tooling (uv, ruff, mypy, pytest)
 - Basic GitLab integration with python-gitlab
-- **Ollama integration with qwen2.5-coder:7b** (local development only)
+- **Ollama integration with qwen2.5-coder:14b** (local development only)
 - LangChain foundation with prompt templates and chains
 - CLI interface with click
 - Comprehensive testing framework with local LLM mocking

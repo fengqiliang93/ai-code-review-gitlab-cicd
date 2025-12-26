@@ -80,6 +80,7 @@ src/ai_code_review/
 │   └── review_engine.py        # ⚙️  Platform-agnostic review orchestration
 ├── models/                     # 📋 Data models and validation
 │   ├── config.py               # ⚙️  Multi-platform configuration with Pydantic
+│   ├── settings_sources.py     # 📂 Custom Pydantic settings sources (YAML config)
 │   ├── platform.py             # 🌐 Platform-agnostic data models
 │   └── review.py               # 📝 Review data structures (Pydantic models for structured output)
 ├── providers/                  # 🤖 AI provider implementations
@@ -88,6 +89,7 @@ src/ai_code_review/
 │   ├── gemini.py               # 🟢 Google Gemini implementation
 │   └── ollama.py               # 🔵 Ollama local LLM implementation
 └── utils/                      # 🛠️  Shared utilities
+    ├── constants.py            # 📊 Application constants and defaults
     ├── exceptions.py           # ❌ Custom exceptions
     ├── platform_exceptions.py  # 🚫 Platform-specific exceptions
     ├── prompts.py              # 💬 LangChain prompt templates (structured output)
@@ -95,7 +97,8 @@ src/ai_code_review/
     ├── review_templates/       # 📄 Jinja2 templates for markdown generation
     │   ├── local_review.md.j2  #    Terminal-friendly format
     │   └── remote_review.md.j2 #    GitLab/GitHub format with collapsible sections
-    └── ssl_utils.py            # 🔒 SSL certificate utilities
+    ├── ssl_utils.py            # 🔒 SSL certificate utilities
+    └── validation.py           # ✅ Input validation helpers
 ```
 
 ### Key Files Explained
@@ -103,7 +106,7 @@ src/ai_code_review/
 #### 🎯 `cli.py` - Command Line Interface
 
 - Click-based CLI with **3 main workflows** support
-- Handles `--local`, `--platform`, and posting options
+- Handles `--local`, `--platform-provider`, and posting options
 - Configuration merging (env vars + CLI args)
 - Entry point: `main()` function
 - **Modify when:** Adding new CLI options or commands
@@ -190,51 +193,27 @@ src/ai_code_review/
 
 ## 🛠️ Technology Stack
 
-### Core Dependencies
+### Dependencies
 
-```python
-# CLI and HTTP
-click>=8.1.0           # Modern CLI framework
-httpx>=0.28.1          # HTTP client (sync & async, with streaming)
-python-gitlab>=4.0.0   # GitLab API client
-pygithub>=2.1.0        # GitHub API client
+All dependencies with exact versions are defined in `pyproject.toml`. Key dependency categories:
 
-# AI and LangChain
-langchain>=0.2.0                # LLM framework
-langchain-community>=0.2.0      # Community integrations
-langchain-google-genai>=4.0.0   # Gemini integration (with structured output)
-langchain-anthropic>=0.3.0      # Anthropic Claude integration
-langchain-ollama>=1.0.0         # Ollama LangChain integration
-ollama>=0.2.0                   # Local LLM client
+**Core Runtime:**
+- **CLI**: Click for command-line interface
+- **HTTP**: httpx for sync/async HTTP (GitLab/GitHub APIs, remote files)
+- **Platform APIs**: python-gitlab, PyGithub for VCS integration
+- **Git**: GitPython for local repository operations
 
-# Data and Configuration
-pydantic>=2.5.0          # Data validation and settings (structured output schemas)
-pydantic-settings>=2.10.1 # Settings management
-structlog>=23.2.0        # Structured logging
-jinja2>=3.1.0            # Template engine for markdown rendering
+**AI/LLM:**
+- **LangChain ecosystem**: Core framework + provider integrations (Gemini, Anthropic, Ollama)
+- **Structured output**: Pydantic models for type-safe LLM responses
 
-# Git Integration
-GitPython>=3.1.40        # Local Git operations (requires Git binary installed)
-```
+**Configuration & Utilities:**
+- **Pydantic Settings**: Type-safe configuration with multiple sources (CLI, env, YAML)
+- **Jinja2**: Template rendering for review markdown
+- **structlog**: Structured logging
 
-### Development Tools
-
-```python
-# Code Quality
-ruff>=0.1.0      # Linting and formatting
-mypy>=1.7.0      # Type checking
-bandit>=1.8.6    # Security linting
-
-# Testing
-pytest>=8.4.1           # Testing framework
-pytest-asyncio>=1.1.0   # Async test support
-pytest-mock>=3.14.1     # Mocking utilities
-pytest-cov>=6.2.1       # Coverage reporting
-
-# Development Workflow
-pre-commit>=4.3.0  # Git hooks
-uv                  # Package management
-```
+**Development:**
+- See `[dependency-groups]` in `pyproject.toml` for testing, linting, and type checking tools.
 
 ## 🎨 Structured Output Architecture
 
@@ -767,60 +746,85 @@ The YAML configuration system provides a **layered configuration approach** that
 
 #### Configuration Flow
 
-**1. Configuration Loading Pipeline:**
+**1. Configuration Loading with Pydantic Settings Sources:**
+
+The configuration system uses Pydantic Settings v2's native `settings_customise_sources` for proper priority handling:
 
 ```python
-# CLI layer - merges all configuration sources
-def _merge_layered_config(cli_args: dict[str, Any]) -> dict[str, Any]:
-    # 1. Load YAML config file (if enabled and exists)
-    config_file_data = Config._load_config_file_if_enabled(cli_args)
-
-    # 2. Create base config from YAML + environment variables
-    base_config = Config.from_layered_config(cli_args, config_file_data)
-
-    # 3. Apply CLI argument overrides
-    merged_data = Config._apply_cli_overrides(base_config, cli_args)
-
-    return merged_data
-```
-
-**2. YAML File Detection Logic:**
-
-```python
+# In Config class (src/ai_code_review/models/config.py)
 @classmethod
-def _load_config_file_if_enabled(cls, cli_args: dict[str, Any]) -> dict[str, Any]:
-    # Skip if explicitly disabled
-    if cli_args.get("no_config_file"):
-        return {}
-
-    # Custom path via CLI argument
-    if cli_args.get("config_file"):
-        config_path = Path(cli_args["config_file"])
-        is_explicit = True
-    else:
-        # Auto-detection: .ai_review/config.yml
-        config_path = Path(".ai_review/config.yml")
-        is_explicit = False
-
-    # Load and validate YAML
-    if config_path and config_path.exists():
-        return yaml.safe_load(config_path.read_text())
+def settings_customise_sources(
+    cls,
+    settings_cls: type[BaseSettings],
+    init_settings: PydanticBaseSettingsSource,
+    env_settings: PydanticBaseSettingsSource,
+    dotenv_settings: PydanticBaseSettingsSource,
+    file_secret_settings: PydanticBaseSettingsSource,
+) -> tuple[PydanticBaseSettingsSource, ...]:
+    """Configure settings sources priority.
+    
+    Priority order (first = highest):
+    1. init_settings - CLI arguments passed to constructor
+    2. env_settings - Environment variables
+    3. dotenv_settings - .env file
+    4. ConfigFileSettingsSource - YAML config file
+    5. field defaults (implicit)
+    """
+    sources = [init_settings, env_settings, dotenv_settings]
+    
+    # Add config file source unless disabled
+    if not no_config_file:
+        sources.append(ConfigFileSettingsSource(settings_cls, config_path=config_path))
+    
+    return tuple(sources)
 ```
 
-**3. Configuration Priority System:**
+**2. YAML Config Loading (ConfigFileSettingsSource):**
 
 ```python
-def from_layered_config(cls, cli_data: dict[str, Any], config_file_data: dict[str, Any]) -> Config:
+# In src/ai_code_review/models/settings_sources.py
+class ConfigFileSettingsSource(PydanticBaseSettingsSource):
+    """Settings source that loads from YAML config file.
+    
+    Supports:
+    - Auto-detection of .ai_review/config.yml
+    - Explicit config file path via constructor
+    - Graceful handling of missing files (returns empty dict)
+    - Validation of YAML syntax and structure
     """
-    Priority order:
-    1. CLI arguments (cli_data) - highest priority
-    2. Environment variables (from BaseSettings)
-    3. YAML config file (config_file_data)
-    4. Field defaults - lowest priority
-    """
-    # Environment variables loaded automatically by Pydantic BaseSettings
-    # YAML config merged as additional source
-    # CLI args applied as final overrides
+    
+    def _load_yaml(self) -> dict[str, Any]:
+        if not self._config_path.exists():
+            if self._require_exists:
+                raise ValueError(f"Config file not found: {self._config_path}")
+            return {}
+        
+        with open(self._config_path) as f:
+            data = yaml.safe_load(f) or {}
+            if not isinstance(data, dict):
+                raise ValueError("Config file must contain a YAML object")
+            return data
+    
+    def __call__(self) -> dict[str, Any]:
+        return self._load_yaml()
+```
+
+**3. CLI Argument Mapping:**
+
+```python
+# Config.from_cli_args() maps Click CLI names to Config field names
+config = Config.from_cli_args(cli_kwargs)
+
+# Internally uses CLI_TO_CONFIG_MAP for name translation:
+# CLI parameter names now match Config field names directly
+# Legacy aliases are maintained for backward compatibility:
+#   --provider → --ai-provider
+#   --model → --ai-model
+#   --platform → --platform-provider
+#   --ollama-url → --ollama-base-url
+#   --context-file → --project-context-file
+#   --team-context → --team-context-file
+}
 ```
 
 #### YAML Implementation Details
@@ -903,10 +907,14 @@ new_feature_enabled: true    # Enable new feature (default: true)
 **Step 4: Add tests:**
 
 ```python
-def test_new_feature_config_loading():
+def test_new_feature_config_loading(tmp_path, monkeypatch):
     """Test YAML config loading for new feature."""
-    config_data = {"new_feature_enabled": False}
-    config = Config.from_layered_config({}, config_data)
+    # Create a temp config file
+    config_file = tmp_path / "config.yml"
+    config_file.write_text("new_feature_enabled: false")
+    
+    # Test that config file is loaded correctly
+    config = Config(config_file=str(config_file))
     assert config.new_feature_enabled == False
 ```
 
@@ -1068,7 +1076,7 @@ The **Project Context** feature allows AI reviews to understand project-specific
 2. **CLI Integration** (`cli.py`):
    ```python
    @click.option(
-       "--project-context/--no-project-context",
+       "--enable-project-context/--no-project-context",
        default=None,
        help="Enable/disable loading project context",
    )
@@ -1149,7 +1157,7 @@ async def _fetch_external_context(self) -> str | None:
 PROJECT_CONTEXT_FILE=docs/ai-context.md
 
 # Via CLI (future implementation)
-ai-code-review --context-file docs/ai-context.md project/123
+ai-code-review --project-context-file docs/ai-context.md project/123
 
 # Via config object
 config = Config(
@@ -1467,7 +1475,7 @@ ai-code-review --local                       # Real local review with AI
 
 # Test remote reviews
 GITLAB_TOKEN=your_token ai-code-review group/project 123 --dry-run
-GITHUB_TOKEN=your_token ai-code-review --platform github owner/repo 456 --dry-run
+GITHUB_TOKEN=your_token ai-code-review --platform-provider github owner/repo 456 --dry-run
 
 # Test with Ollama locally
 ollama serve  # In another terminal

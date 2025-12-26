@@ -137,11 +137,11 @@ enable_review_synthesis: true
 
 # Model for review synthesis (preprocessing phase)
 # Default: auto-selects fast model based on ai_provider
-#   - Gemini: gemini-2.5-flash
-#   - Anthropic: claude-3-5-haiku-20241022
+#   - Gemini: gemini-3-flash-preview
+#   - Anthropic: claude-haiku-4-5
 #   - OpenAI: gpt-4o-mini
-#   - Ollama: qwen2.5-coder:7b (same as main model)
-# synthesis_model: gemini-2.5-flash
+#   - Ollama: qwen2.5-coder:14b (same as main model)
+# synthesis_model: gemini-3-flash-preview
 
 # Maximum tokens for synthesis output (1-10000, default: 2000)
 synthesis_max_tokens: 2000
@@ -173,7 +173,7 @@ log_level: INFO
 
 # Example 2: GitHub with Anthropic Claude
 # ai_provider: anthropic
-# ai_model: claude-3-5-sonnet-20241022
+# ai_model: claude-sonnet-4-5
 # platform_provider: github
 # github_url: https://api.github.com
 # max_tokens: 4000
