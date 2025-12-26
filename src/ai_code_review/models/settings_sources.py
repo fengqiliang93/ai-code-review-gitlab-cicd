@@ -7,14 +7,11 @@ various sources like YAML files, following Pydantic Settings patterns.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import yaml
 from pydantic.fields import FieldInfo
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
-
-if TYPE_CHECKING:
-    pass
 
 # Default config file path
 DEFAULT_CONFIG_PATH = Path(".ai_review/config.yml")
@@ -71,19 +68,19 @@ class ConfigFileSettingsSource(PydanticBaseSettingsSource):
     ) -> tuple[Any, str, bool]:
         """Get value for a specific field from YAML config.
 
+        Note: This method is required by PydanticBaseSettingsSource, but when
+        __call__ is implemented (as we do), Pydantic uses __call__ instead.
+        We implement this for completeness and testing.
+
         Args:
-            field: The field info from Pydantic
+            field: The field info from Pydantic (unused)
             field_name: Name of the field to get value for
 
         Returns:
             Tuple of (value, field_key, is_complex).
-            - value: The field value from config, or None if not found
-            - field_key: The key used to find the value
-            - is_complex: Whether the value is a complex type needing parsing
         """
         yaml_data = self._load_yaml()
         field_value = yaml_data.get(field_name)
-        # Return (value, key, is_complex=False since we handle YAML parsing)
         return field_value, field_name, False
 
     def _load_yaml(self) -> dict[str, Any]:

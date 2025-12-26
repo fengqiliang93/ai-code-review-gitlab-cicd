@@ -889,6 +889,7 @@ class Config(BaseSettings):
             valid_gemini_models = {
                 # Current models
                 "gemini-3-pro-preview",
+                "gemini-3-flash-preview",
                 "gemini-2.5-pro",
                 "gemini-2.5-flash",
                 "gemini-2.5-flash-lite",
@@ -975,11 +976,16 @@ class Config(BaseSettings):
         Returns:
             Tuple of settings sources in priority order
         """
-        # Get config file path from init_settings if provided
-        # This allows --config-file CLI option to work
+        # Get config file path from init_settings (CLI) or env_settings (env var)
+        # Priority: CLI --config-file > CONFIG_FILE env var > auto-detect
+        # Note: Safe to call these sources - they just return dicts, no side effects
         init_data = init_settings()
-        config_path = init_data.get("config_file")
-        no_config_file = init_data.get("no_config_file", False)
+        env_data = env_settings()
+
+        config_path = init_data.get("config_file") or env_data.get("config_file")
+        no_config_file = init_data.get("no_config_file") or env_data.get(
+            "no_config_file", False
+        )
 
         sources: list[PydanticBaseSettingsSource] = [
             init_settings,
@@ -1070,304 +1076,76 @@ class Config(BaseSettings):
             and self.get_effective_pull_request_number()
         )
 
-    # Legacy methods for backward compatibility
-    def get_effective_project_id(self) -> str | None:
-        """Get effective project ID from CI environment (legacy GitLab method)."""
-        return self.get_effective_repository_path()
-
-    def get_effective_mr_iid(self) -> int | None:
-        """Get effective MR IID from CI environment (legacy GitLab method)."""
-        return self.get_effective_pull_request_number()
-
-    def get_effective_gitlab_url(self) -> str:
-        """Get effective GitLab URL (legacy method)."""
-        if self.platform_provider != PlatformProvider.GITLAB:
-            raise ValueError(
-                "get_effective_gitlab_url() only valid for GitLab platform"
-            )
-        return self.get_effective_server_url()
-
-    @classmethod
-    def create_with_defaults(cls) -> Config:
-        """Create config with all defaults established.
-
-        Returns:
-            Config: Configuration object with all default values set
-        """
-        return cls()
-
-    @classmethod
-    def _load_config_file_if_enabled(cls, cli_args: dict[str, Any]) -> dict[str, Any]:
-        """Load config file based on CLI flags and auto-detection.
-
-        Args:
-            cli_args: CLI arguments containing config file options
-
-        Returns:
-            dict: Config file data or empty dict if not found/disabled
-
-        Raises:
-            ValueError: If explicitly specified config file doesn't exist or has errors
-        """
-        # Skip if --no-config-file specified
-        if cli_args.get("no_config_file"):
-            return {}
-
-        # Lazy imports - only load when actually needed
-        from pathlib import Path
-
-        import yaml
-
-        # Determine config file path and whether it was explicitly specified
-        config_path = None
-        is_explicit = False
-
-        if cli_args.get("config_file"):
-            # Custom path specified explicitly by user
-            config_path = Path(cli_args["config_file"])
-            is_explicit = True
-        else:
-            # Auto-detect default path
-            default_path = Path(".ai_review/config.yml")
-            if default_path.exists():
-                config_path = default_path
-                is_explicit = False
-
-        # Check if explicitly specified file exists
-        if config_path and is_explicit and not config_path.exists():
-            raise ValueError(
-                f"Config file not found: {config_path}. "
-                f"Please check the path or remove --config-file to use auto-detection."
-            )
-
-        # Load and parse file if found
-        if config_path and config_path.exists():
-            try:
-                with open(config_path, encoding="utf-8") as f:
-                    data = yaml.safe_load(f) or {}
-                    if not isinstance(data, dict):
-                        raise ValueError(
-                            f"Config file must contain a YAML object, got {type(data).__name__}"
-                        )
-                    return data
-            except OSError as e:
-                raise ValueError(
-                    f"Failed to read config file {config_path}: {e}"
-                ) from e
-            except yaml.YAMLError as e:
-                raise ValueError(
-                    f"Invalid YAML syntax in config file {config_path}: {e}"
-                ) from e
-            except Exception as e:
-                raise ValueError(
-                    f"Unexpected error loading config file {config_path}: {e}"
-                ) from e
-
-        return {}
-
-    @classmethod
-    def from_layered_config(
-        cls, cli_data: dict[str, Any], config_file_data: dict[str, Any]
-    ) -> Config:
-        """Create config with full priority layering: CLI > Env > Config File > Defaults.
-
-        Args:
-            cli_data: CLI arguments/options (highest priority)
-            config_file_data: Config file data (lower priority)
-
-        Returns:
-            Config: Fully configured Config object
-
-        Priority order (highest to lowest) - OPTIMIZED FOR CI/CD:
-        1. CLI arguments (cli_data) - Manual overrides
-        2. Environment variables - CI/CD configuration (handled by Pydantic BaseSettings)
-        3. Config file (config_file_data) - Project configuration
-        4. Field defaults - System defaults
-
-        Note: Environment variables are automatically handled by Pydantic BaseSettings,
-        so they have priority over config file and defaults, but CLI args override everything.
-        """
-        # Start with config file data as base layer
-        data = config_file_data.copy()
-
-        # Layer CLI overrides (highest priority)
-        # Only include non-None CLI values to preserve lower layers
-        cli_overrides = {k: v for k, v in cli_data.items() if v is not None}
-        data.update(cli_overrides)
-
-        # Handle ai_model/ai_provider relationship intelligently
-        # If provider changed but model wasn't explicitly set, use provider's default model
-        if "ai_provider" in cli_overrides and "ai_model" not in cli_overrides:
-            provider_str = cli_overrides["ai_provider"]
-            if isinstance(provider_str, str):
-                try:
-                    provider = AIProvider(provider_str)
-                    data["ai_model"] = get_default_model_for_provider(provider)
-                except ValueError:
-                    # Invalid provider, let validation handle it
-                    pass
-            elif isinstance(provider_str, AIProvider):
-                data["ai_model"] = get_default_model_for_provider(provider_str)
-
-        # Handle synthesis_model/ai_provider relationship intelligently
-        # If provider changed but synthesis_model wasn't explicitly set, use provider's default synthesis model
-        if "ai_provider" in cli_overrides and "synthesis_model" not in cli_overrides:
-            provider_str = cli_overrides["ai_provider"]
-            if isinstance(provider_str, str):
-                try:
-                    provider = AIProvider(provider_str)
-                    data["synthesis_model"] = get_default_synthesis_model_for_provider(
-                        provider
-                    )
-                except ValueError:
-                    # Invalid provider, let validation handle it
-                    pass
-            elif isinstance(provider_str, AIProvider):
-                data["synthesis_model"] = get_default_synthesis_model_for_provider(
-                    provider_str
-                )
-
-        return cls(**data)
+    # =========================================================================
+    # CLI Argument Handling
+    # =========================================================================
 
     @classmethod
     def from_cli_args(cls, cli_args: dict[str, Any]) -> Config:
-        """Create config from CLI arguments with intelligent automatic mapping.
+        """Create Config from CLI arguments with automatic name mapping.
 
-        This method handles all the complex mapping between CLI parameter names
-        and Config field names, eliminating the need for manual mapping functions.
+        This method maps Click CLI parameter names to Config field names,
+        handles special flags (--local, --no-mr-summary, etc.), and creates
+        a Config instance using Pydantic's native priority system.
+
+        Priority order (handled by settings_customise_sources):
+        1. CLI arguments (passed here)
+        2. Environment variables
+        3. .env file
+        4. Config file (.ai_review/config.yml)
+        5. Field defaults
 
         Args:
             cli_args: Raw CLI arguments from Click (kwargs from main function)
 
         Returns:
             Config: Fully configured Config object
-
-        Priority order (highest to lowest) - OPTIMIZED FOR CI/CD:
-        1. CLI arguments (cli_args) - Manual overrides
-        2. Environment variables - CI/CD configuration (handled by Pydantic BaseSettings)
-        3. Field defaults - System defaults
         """
-        # Step 1: Auto-map CLI parameters to config fields
-        mapped_args: dict[str, Any] = {}
+        mapped_args = cls._map_cli_args_to_config(cli_args)
+        return cls(**mapped_args)
 
-        # CLI parameter name -> Config field name mappings
-        # IMPORTANT: This mapping must be kept in sync with CLI options defined in cli.py
-        # When adding new @click.option decorators, ensure they are either:
-        #   1. Added to this map if they need custom field mapping
-        #   2. Added to DIRECT_MAPPINGS if CLI name matches Config field name
-        #   3. Handled in special cases section if they require custom logic
-        # Missing entries will cause CLI options to be silently ignored!
-        CLI_TO_CONFIG_MAP = {
-            # AI provider mappings
-            "provider": "ai_provider",
-            "model": "ai_model",
-            "ollama_url": "ollama_base_url",
-            # Platform mappings
-            "local": "_local_flag",  # Special handling below
-            "platform": "platform_provider",
-            # Project context mappings
-            "project_context": "enable_project_context",
-            "context_file": "project_context_file",
-            "team_context": "team_context_file",
-            "no_mr_summary": "_no_mr_summary_flag",  # Special handling below
-            # URL mappings
-            "gitlab_url": "gitlab_url",
-            "github_url": "github_url",
-            # Processing limits
-            "max_tokens": "max_tokens",
-            "max_chars": "max_chars",
-            "max_files": "max_files",
-            "language_hint": "language_hint",
-            "temperature": "temperature",
-            # Execution options
-            "dry_run": "dry_run",
-            "big_diffs": "big_diffs",
-            "log_level": "log_level",
-            # SSL options
-            "ssl_cert_url": "ssl_cert_url",
-            "ssl_cert_cache_dir": "ssl_cert_cache_dir",
-            # Project identification (handle arguments and options)
-            "project_id_option": "project_id",
-            "pr_number_option": "pr_number",
-            "gitlab_mr_iid": "gitlab_mr_iid",  # Legacy
-            "target_branch": "target_branch",
-            # Configuration file options
-            "no_config_file": "no_config_file",
-            "config_file": "config_file",
-            # Skip review options
-            "no_skip_detection": "_no_skip_detection_flag",  # Special handling below
-            "test_skip_only": "_test_skip_only_flag",  # Special handling below
+    @classmethod
+    def _map_cli_args_to_config(cls, cli_args: dict[str, Any]) -> dict[str, Any]:
+        """Map CLI arguments to Config fields.
+
+        CLI parameter names now match Config field names directly (with legacy
+        aliases for backward compatibility), so most args pass through unchanged.
+        Only special flags and positional argument conflicts require transformation.
+
+        Args:
+            cli_args: Raw CLI arguments from Click
+
+        Returns:
+            Dict with Config-compatible field names and values
+        """
+        # Get all non-None CLI args that correspond directly to Config fields
+        config_fields = set(cls.model_fields.keys())
+        mapped_args = {
+            k: v for k, v in cli_args.items() if v is not None and k in config_fields
         }
 
-        # Step 2: Apply automatic mappings (skip internal flags)
-        for cli_name, config_field in CLI_TO_CONFIG_MAP.items():
-            if cli_name in cli_args and cli_args[cli_name] is not None:
-                # Skip internal mapping fields that don't exist in Config
-                if not config_field.startswith("_"):
-                    mapped_args[config_field] = cli_args[cli_name]
+        # Handle CLI options that conflict with positional arguments
+        # (these need different names in Click to avoid conflicts)
+        if cli_args.get("project_id_option"):
+            mapped_args["project_id"] = cli_args["project_id_option"]
+        if cli_args.get("pr_number_option"):
+            mapped_args["pr_number"] = cli_args["pr_number_option"]
 
-        # Step 3: Handle direct mappings (CLI name == config field name)
-        DIRECT_MAPPINGS = [
-            "post",
-            "output_file",
-            "health_check",
-            "gitlab_token",
-            "github_token",
-            "dry_run",
-            "ai_provider",
-            "ai_model",
-        ]
-        for field_name in DIRECT_MAPPINGS:
-            if field_name in cli_args and cli_args[field_name] is not None:
-                mapped_args[field_name] = cli_args[field_name]
-
-        # Step 4: Skip positional arguments - they're not Config fields
-        # (project_id and mr_iid are handled separately by _resolve_project_params)
-
-        # Step 5: Handle special cases that require logic
-
-        # Local mode overrides platform
+        # Handle special flag transformations
         if cli_args.get("local"):
             mapped_args["platform_provider"] = PlatformProvider.LOCAL
 
-        # Platform enum conversion
-        if "platform_provider" in mapped_args and isinstance(
-            mapped_args["platform_provider"], str
-        ):
-            mapped_args["platform_provider"] = PlatformProvider(
-                mapped_args["platform_provider"]
-            )
-
-        # AI provider enum conversion
-        if "ai_provider" in mapped_args and isinstance(mapped_args["ai_provider"], str):
-            mapped_args["ai_provider"] = AIProvider(mapped_args["ai_provider"])
-
-        # no_mr_summary flag -> include_mr_summary = False
         if cli_args.get("no_mr_summary"):
             mapped_args["include_mr_summary"] = False
 
-        # no_skip_detection flag -> skip_review.enabled = False
         if cli_args.get("no_skip_detection"):
-            # Initialize skip_review dict if not exists
-            if "skip_review" not in mapped_args:
-                mapped_args["skip_review"] = {}
-            mapped_args["skip_review"]["enabled"] = False
+            mapped_args["skip_review"] = {"enabled": False}
 
-        # test_skip_only is handled at CLI level, not in config
-        # We'll check for it in the CLI main function
-
-        # Handle file filtering options
         if cli_args.get("no_file_filtering"):
             mapped_args["exclude_patterns"] = []
         elif cli_args.get("exclude_files"):
-            # Get default patterns and add user patterns
             mapped_args["exclude_patterns"] = _DEFAULT_EXCLUDE_PATTERNS + list(
                 cli_args["exclude_files"]
             )
-        # If neither flag is set, Config defaults will apply (which include default patterns)
 
-        # Step 6: Load config file if enabled
-        config_file_data = cls._load_config_file_if_enabled(cli_args)
-
-        # Step 7: Use layered construction with config file
-        return cls.from_layered_config(mapped_args, config_file_data)
+        return mapped_args

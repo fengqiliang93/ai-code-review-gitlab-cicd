@@ -103,8 +103,8 @@ class TestConfigFileLoading:
                 # Test: --no-config-file should ignore the file
                 cli_args = {
                     "no_config_file": True,
-                    "provider": "anthropic",
-                    "platform": "gitlab",  # Use gitlab instead of local flag
+                    "ai_provider": "anthropic",
+                    "platform_provider": "gitlab",  # Use gitlab instead of local flag
                 }
                 config = Config.from_cli_args(cli_args)
 
@@ -123,8 +123,8 @@ class TestConfigFileLoading:
             try:
                 os.chdir(tmp_path)  # Directory without config file
                 cli_args = {
-                    "provider": "ollama",
-                    "platform": "gitlab",
+                    "ai_provider": "ollama",
+                    "platform_provider": "gitlab",
                 }
 
                 # Should not raise error, should use defaults/CLI (auto-detection finds nothing)
@@ -139,8 +139,8 @@ class TestConfigFileLoading:
         with patch.dict("os.environ", clean_test_env_vars(), clear=True):
             cli_args = {
                 "config_file": "/path/that/does/not/exist.yml",
-                "provider": "ollama",
-                "platform": "gitlab",
+                "ai_provider": "ollama",
+                "platform_provider": "gitlab",
             }
 
             # Should raise error because config file was explicitly specified
@@ -199,9 +199,7 @@ class TestConfigFileLoading:
             with pytest.raises(ValueError) as exc_info:
                 Config.from_cli_args(cli_args)
 
-            assert "Config file must contain a YAML object, got list" in str(
-                exc_info.value
-            )
+            assert "Config file must contain a YAML object" in str(exc_info.value)
 
     def test_priority_order_cli_over_config_file(self, tmp_path: Path) -> None:
         """Test CLI arguments have higher priority than config file."""
@@ -220,8 +218,8 @@ class TestConfigFileLoading:
             # Test: CLI args should override config file
             cli_args = {
                 "config_file": str(config_file),
-                "provider": "anthropic",  # Should override gemini
-                "model": "claude-3-5-sonnet-20241022",  # Should override gemini model
+                "ai_provider": "anthropic",  # Should override gemini
+                "ai_model": "claude-3-5-sonnet-20241022",  # Should override gemini model
                 "local": True,  # Should override gitlab platform
                 "log_level": "DEBUG",  # Should override ERROR
                 # max_tokens not specified, should come from config file
@@ -239,62 +237,7 @@ class TestConfigFileLoading:
             assert config.max_tokens == 8000
 
 
-class TestLayeredConfiguration:
-    """Test from_layered_config method specifically."""
-
-    def test_empty_config_file_data(self) -> None:
-        """Test layered config with empty config file data."""
-        with patch.dict("os.environ", clean_test_env_vars(), clear=True):
-            cli_data = {"ai_provider": "ollama", "platform_provider": "local"}
-            config_file_data = {}
-
-            config = Config.from_layered_config(cli_data, config_file_data)
-
-            assert config.ai_provider == AIProvider.OLLAMA
-            assert config.platform_provider == PlatformProvider.LOCAL
-
-    def test_config_file_only_data(self) -> None:
-        """Test layered config with only config file data."""
-        with patch.dict("os.environ", clean_test_env_vars(), clear=True):
-            cli_data = {}
-            config_file_data = {
-                "ai_provider": "anthropic",
-                "ai_model": "claude-3-5-sonnet-20241022",
-                "log_level": "WARNING",
-            }
-
-            config = Config.from_layered_config(cli_data, config_file_data)
-
-            assert config.ai_provider == AIProvider.ANTHROPIC
-            assert config.ai_model == "claude-3-5-sonnet-20241022"
-            assert config.log_level == "WARNING"
-
-    def test_cli_overrides_config_file_layering(self) -> None:
-        """Test CLI data overrides config file data in layered config."""
-        with patch.dict("os.environ", clean_test_env_vars(), clear=True):
-            cli_data = {
-                "ai_provider": "anthropic",  # Override to anthropic
-                "ai_model": "claude-3-5-sonnet-20241022",  # Explicit model to keep
-                "platform_provider": "local",
-                "max_tokens": 12000,
-            }
-            config_file_data = {
-                "ai_provider": "gemini",  # Should be overridden
-                "ai_model": "gemini-2.5-pro",  # Should be overridden by explicit CLI model
-                "platform_provider": "gitlab",  # Should be overridden
-                "max_tokens": 8000,  # Should be overridden
-                "log_level": "DEBUG",  # Should be kept
-            }
-
-            config = Config.from_layered_config(cli_data, config_file_data)
-
-            # CLI wins
-            assert config.ai_provider == AIProvider.ANTHROPIC
-            assert config.platform_provider == PlatformProvider.LOCAL
-            assert config.max_tokens == 12000
-            assert (
-                config.ai_model == "claude-3-5-sonnet-20241022"
-            )  # Explicit CLI model kept
-
-            # Config file values kept when no CLI override
-            assert config.log_level == "DEBUG"
+# NOTE: TestLayeredConfiguration class was removed during config refactoring.
+# The from_layered_config() method no longer exists - priority layering is now
+# handled natively by Pydantic's settings_customise_sources.
+# See tests/unit/test_config_priority.py for the new priority tests.

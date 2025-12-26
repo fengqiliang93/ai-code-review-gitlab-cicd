@@ -358,19 +358,19 @@ class TestCLI:
             mock_config_class.from_cli_args.assert_called_once()
 
     def test_cli_project_context_flag(self, runner: CliRunner) -> None:
-        """Test --project-context/--no-project-context CLI flags."""
+        """Test --enable-project-context/--no-project-context CLI flags."""
         with patch("ai_code_review.cli.Config") as mock_config_class:
             mock_config = create_mock_config()
             mock_config_class.return_value = mock_config
             mock_config_class.from_cli_args.return_value = mock_config
 
-            # Test --project-context enables feature
+            # Test --enable-project-context enables feature
             runner.invoke(
                 main,
                 [
                     "test/project",
                     "123",
-                    "--project-context",
+                    "--enable-project-context",
                     "--dry-run",
                 ],
                 env={"GITLAB_TOKEN": "test_token"},
@@ -496,7 +496,8 @@ class TestCLI:
             call_args = mock_config_class.from_cli_args.call_args[0][
                 0
             ]  # First positional arg
-            assert "enable_project_context" not in call_args
+            # When no flag is passed, Click includes the parameter with None value
+            assert call_args.get("enable_project_context") is None
 
     def test_cli_context_file_option(self, runner: CliRunner) -> None:
         """Test --context-file CLI option sets custom project context file."""

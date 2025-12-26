@@ -203,7 +203,9 @@ def _setup_logging(config: Config) -> None:
 @click.argument("project_id", required=False)
 @click.argument("mr_iid", type=int, required=False)
 @click.option(
-    "--platform",
+    "--platform-provider",
+    "--platform",  # Legacy alias for backward compatibility
+    "platform_provider",
     type=click.Choice([p.value for p in PlatformProvider]),
     default=None,
     help="Code hosting platform to use (default: gitlab)",
@@ -240,18 +242,24 @@ def _setup_logging(config: Config) -> None:
     help="Merge Request IID (legacy, use --pr-number instead)",
 )
 @click.option(
-    "--provider",
+    "--ai-provider",
+    "--provider",  # Legacy alias for backward compatibility
+    "ai_provider",
     type=click.Choice([p.value for p in AIProvider]),
     default=None,
     help="AI provider to use (default: gemini)",
 )
 @click.option(
-    "--model",
+    "--ai-model",
+    "--model",  # Legacy alias for backward compatibility
+    "ai_model",
     default=None,
     help=f"AI model name (default: provider-specific - {_DEFAULT_MODELS[AIProvider.GEMINI]}, {_DEFAULT_MODELS[AIProvider.ANTHROPIC]}, {_DEFAULT_MODELS[AIProvider.OLLAMA]})",
 )
 @click.option(
-    "--ollama-url",
+    "--ollama-base-url",
+    "--ollama-url",  # Legacy alias for backward compatibility
+    "ollama_base_url",
     default=None,
     help="Ollama server URL (default: http://localhost:11434)",
 )
@@ -316,17 +324,22 @@ def _setup_logging(config: Config) -> None:
     help="Disable all file filtering (include lockfiles, build artifacts, etc.)",
 )
 @click.option(
-    "--project-context/--no-project-context",
+    "--enable-project-context/--no-project-context",
+    "enable_project_context",
     default=None,
     help="Enable/disable loading project context from .ai_review/project.md (default: enabled if file exists)",
 )
 @click.option(
-    "--context-file",
+    "--project-context-file",
+    "--context-file",  # Legacy alias for backward compatibility
+    "project_context_file",
     default=None,
     help="Path to project context file (default: .ai_review/project.md)",
 )
 @click.option(
-    "--team-context",
+    "--team-context-file",
+    "--team-context",  # Legacy alias for backward compatibility
+    "team_context_file",
     default=None,
     help="Team/organization context file (local path or URL, e.g., https://company.com/standards/review-context.md)",
 )
@@ -428,7 +441,9 @@ def main(**kwargs: Any) -> None:
         ai-code-review group/project 123 --provider ollama --dry-run
     """
     try:
-        # Build configuration using intelligent auto-mapping - Config handles everything
+        # Build configuration - from_cli_args handles CLI arg mapping and delegates to Config
+        # Config uses Pydantic's native settings_customise_sources for priority:
+        # CLI args > env vars > .env file > config file > defaults
         config = Config.from_cli_args(kwargs)
 
         # Validate local mode options early

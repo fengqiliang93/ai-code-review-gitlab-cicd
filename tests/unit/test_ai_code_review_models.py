@@ -340,9 +340,9 @@ DRY_RUN=true
         )
 
         # CI values should take precedence
-        assert config.get_effective_project_id() == "group/ci-project"
-        assert config.get_effective_mr_iid() == 456
-        assert config.get_effective_gitlab_url() == "https://ci-gitlab.com"
+        assert config.get_effective_repository_path() == "group/ci-project"
+        assert config.get_effective_pull_request_number() == 456
+        assert config.get_effective_server_url() == "https://ci-gitlab.com"
 
     def test_config_platform_autodetection_gitlab_ci(
         self, monkeypatch: MonkeyPatch
@@ -449,10 +449,10 @@ DRY_RUN=true
         )
 
         # Should return None for project/MR (no CI vars)
-        assert config.get_effective_project_id() is None
-        assert config.get_effective_mr_iid() is None
+        assert config.get_effective_repository_path() is None
+        assert config.get_effective_pull_request_number() is None
         # Should fallback to regular gitlab_url
-        assert config.get_effective_gitlab_url() == "https://gitlab.com"
+        assert config.get_effective_server_url() == "https://gitlab.com"
 
     def test_model_provider_compatibility_validation(self) -> None:
         """Test model/provider compatibility validation."""

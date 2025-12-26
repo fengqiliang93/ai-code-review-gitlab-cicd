@@ -21,7 +21,7 @@ class TestConfigFromCliArgs:
         cli_args = {
             "local": True,
             "dry_run": True,
-            "provider": "ollama",
+            "ai_provider": "ollama",
         }
 
         config = Config.from_cli_args(cli_args)
@@ -34,7 +34,7 @@ class TestConfigFromCliArgs:
         cli_args = {
             "no_file_filtering": True,
             "local": True,
-            "provider": "ollama",
+            "ai_provider": "ollama",
         }
 
         config = Config.from_cli_args(cli_args)
@@ -46,7 +46,7 @@ class TestConfigFromCliArgs:
         cli_args = {
             "exclude_files": ("custom.txt", "another.log"),
             "local": True,
-            "provider": "ollama",
+            "ai_provider": "ollama",
         }
 
         config = Config.from_cli_args(cli_args)
@@ -57,7 +57,7 @@ class TestConfigFromCliArgs:
     def test_provider_without_model_sets_default(self) -> None:
         """Test --provider ollama without --model sets default Ollama model."""
         cli_args = {
-            "provider": "ollama",
+            "ai_provider": "ollama",
             "local": True,
         }
 
@@ -69,8 +69,8 @@ class TestConfigFromCliArgs:
     def test_provider_with_model_overrides_default(self) -> None:
         """Test --provider and --model both specified uses custom model."""
         cli_args = {
-            "provider": "ollama",
-            "model": "custom-model",
+            "ai_provider": "ollama",
+            "ai_model": "custom-model",
             "local": True,
         }
 
@@ -84,7 +84,7 @@ class TestConfigFromCliArgs:
         cli_args = {
             "no_mr_summary": True,
             "local": True,
-            "provider": "ollama",
+            "ai_provider": "ollama",
         }
 
         config = Config.from_cli_args(cli_args)
@@ -98,7 +98,7 @@ class TestConfigFromCliArgs:
             "output_file": "/tmp/output.txt",
             "health_check": True,
             "local": True,
-            "provider": "ollama",
+            "ai_provider": "ollama",
         }
 
         config = Config.from_cli_args(cli_args)
@@ -107,15 +107,15 @@ class TestConfigFromCliArgs:
         assert config.output_file == "/tmp/output.txt"
         assert config.health_check is True
 
-    def test_cli_to_config_map_mappings(self) -> None:
-        """Test CLI_TO_CONFIG_MAP mappings work correctly."""
+    def test_cli_to_config_field_names(self) -> None:
+        """Test CLI parameter names match Config field names directly."""
         cli_args = {
-            "provider": "ollama",  # maps to ai_provider (no auth required)
-            "model": "custom-model",  # maps to ai_model
-            "ollama_url": "http://custom:11434",  # maps to ollama_base_url
-            "local": True,  # maps to local platform (no auth required)
-            "project_context": True,  # maps to enable_project_context
-            "context_file": "context.txt",  # maps to project_context_file
+            "ai_provider": "ollama",  # matches Config.ai_provider (no auth required)
+            "ai_model": "custom-model",  # matches Config.ai_model
+            "ollama_base_url": "http://custom:11434",  # matches Config.ollama_base_url
+            "local": True,  # special flag -> platform_provider = LOCAL
+            "enable_project_context": True,  # matches Config.enable_project_context
+            "project_context_file": "context.txt",  # matches Config.project_context_file
         }
 
         config = Config.from_cli_args(cli_args)
@@ -130,7 +130,7 @@ class TestConfigFromCliArgs:
     def test_enum_conversion(self) -> None:
         """Test string CLI args are properly converted to enums."""
         cli_args = {
-            "provider": "ollama",  # string -> AIProvider (no auth required)
+            "ai_provider": "ollama",  # string -> AIProvider (no auth required)
             "local": True,  # local platform (no auth required)
         }
 
@@ -144,9 +144,9 @@ class TestConfigFromCliArgs:
     def test_special_case_precedence(self) -> None:
         """Test special cases override mapped values correctly."""
         cli_args = {
-            "platform": "github",  # Would normally map to platform_provider
+            "platform_provider": "github",  # Would normally set platform_provider
             "local": True,  # But --local should override to LOCAL
-            "provider": "ollama",
+            "ai_provider": "ollama",
         }
 
         config = Config.from_cli_args(cli_args)

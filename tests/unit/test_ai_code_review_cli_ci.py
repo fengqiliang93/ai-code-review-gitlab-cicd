@@ -150,8 +150,6 @@ class TestCLICI:
                 pr_number=None,
                 server_url="https://gitlab.com",
             )
-            # Add gitlab-specific method
-            mock_config.get_effective_gitlab_url.return_value = "https://gitlab.com"
             mock_config_class.return_value = mock_config
             mock_config_class.from_cli_args.return_value = mock_config
 

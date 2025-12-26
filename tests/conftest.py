@@ -59,6 +59,7 @@ CONFIG_ENV_VARS = [
     "CI_PROJECT_PATH",
     "CI_MERGE_REQUEST_IID",
     "CI_SERVER_URL",
+    "GITLAB_MR_IID",  # Legacy, maps to CI_MERGE_REQUEST_IID
     # CI/CD variables (GitHub)
     "GITHUB_ACTIONS",
     "GITHUB_REPOSITORY",

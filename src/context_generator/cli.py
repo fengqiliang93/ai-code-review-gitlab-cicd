@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 from typing import Any
 
 import click
 import structlog
-from dotenv import load_dotenv
+import yaml
 
 from ai_code_review.models.config import Config
+from ai_code_review.models.settings_sources import DEFAULT_CONFIG_PATH
 from context_generator.core.context_builder import ContextBuilder
 from context_generator.models import CIDocsConfig, Context7Config
 from context_generator.utils.helpers import load_feature_config
@@ -198,14 +200,31 @@ def generate_context(
         cli_args["ollama_url"] = ollama_url  # Maps to ollama_base_url in Config
 
     try:
-        # Load .env file explicitly to ensure environment variables are available
-        load_dotenv()
-
-        # Use same config creation as main CLI - automatically loads .env
+        # Create config using from_cli_args for consistent CLI argument handling
+        # Note: Pydantic Settings handles .env files automatically via dotenv_settings
+        # This method handles mapping CLI names to Config field names
         config = Config.from_cli_args(cli_args)
 
-        # Load configuration from YAML file using the same logic as main CLI
-        yaml_config = Config._load_config_file_if_enabled({})
+        # Load YAML config file for feature-specific settings (context7, ci_docs)
+        # Priority matches Config.settings_customise_sources: CLI > Env > Default
+        config_file_path = cli_args.get("config_file") or os.environ.get("CONFIG_FILE")
+        yaml_path = (
+            Path(str(config_file_path)) if config_file_path else DEFAULT_CONFIG_PATH
+        )
+
+        # Check no_config_file flag (CLI > Env)
+        no_config_file = cli_args.get("no_config_file") or (
+            os.environ.get("NO_CONFIG_FILE", "").lower() == "true"
+        )
+
+        yaml_config: dict[str, Any] = {}
+        if not no_config_file and yaml_path.exists():
+            with open(yaml_path, encoding="utf-8") as f:
+                content = yaml.safe_load(f) or {}
+                # Validate that config file contains a dictionary
+                if isinstance(content, dict):
+                    yaml_config = content
+                # else: ignore non-dict content (list, string, etc.)
 
         # Create Context7 configuration using helper function
         context7_cli_overrides: dict[str, Any] = {}
