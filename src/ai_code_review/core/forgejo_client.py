@@ -43,8 +43,8 @@ class ForgejoClient(BasePlatformClient):
             )
         return self._forgejo_client
 
-    async def get_authenticated_username(self) -> str:
-        """Get Forgejo username with caching.
+    async def _get_authenticated_username_impl(self) -> str:
+        """Forgejo-specific: get authenticated username.
 
         Returns:
             Forgejo username (login) of the authenticated user
@@ -52,23 +52,11 @@ class ForgejoClient(BasePlatformClient):
         Raises:
             ForgejoAPIError: If getting user fails
         """
-        if self._authenticated_username is not None:
-            return self._authenticated_username
-
-        if self.config.dry_run:
-            self._authenticated_username = "ai-code-review-bot-dry-run"
-            return self._authenticated_username
-
         try:
             user: User = await self.forgejo_client.user.get_current()
             if user.login_name:
                 # just to make type checks happy
-                self._authenticated_username = user.login_name or ""
-                logger.info(
-                    "Authenticated as Forgejo user",
-                    username=self._authenticated_username,
-                )
-                return self._authenticated_username
+                return user.login_name or ""
             else:
                 raise ForgejoAPIError(
                     "Failed to get authenticated user: API value was empty"
@@ -76,10 +64,10 @@ class ForgejoClient(BasePlatformClient):
         except ApiError as e:
             raise ForgejoAPIError(f"Failed to get authenticated user: {e}") from e
 
-    async def get_pull_request_data(
+    async def _get_pull_request_data_impl(
         self, project_id: str, pr_number: int
     ) -> PullRequestData:
-        """Fetch complete pull request data including diffs.
+        """Forgejo-specific: fetch PR data.
 
         Args:
             project_id: Forgejo repository path (e.g., 'owner/repo')
@@ -91,10 +79,6 @@ class ForgejoClient(BasePlatformClient):
         Raises:
             ForgejoAPIError: If API call fails
         """
-        if self.config.dry_run:
-            # Return mock data for dry run
-            return self._create_mock_pr_data(project_id, pr_number)
-
         try:
             owner, repo = project_id.split("/")
         except ValueError as e:
@@ -359,72 +343,10 @@ class ForgejoClient(BasePlatformClient):
             logger.warning("Failed to fetch reviews/comments", error=str(e))
             return [], []
 
-    def _create_mock_pr_data(self, project_id: str, pr_number: int) -> PullRequestData:
-        """Create mock pull request data for dry run mode."""
-        mock_info = PullRequestInfo(
-            id=12345,
-            number=pr_number,
-            title=f"Mock PR {pr_number} for project {project_id}",
-            description="Mock pull request for testing",
-            source_branch="feature/mock-branch",
-            target_branch="main",
-            author="mock_user",
-            state="open",
-            web_url=f"https://codeberg.org/{project_id}/pull/{pr_number}",
-        )
-
-        mock_diffs = [
-            PullRequestDiff(
-                file_path="src/mock_file.py",
-                new_file=False,
-                diff="@@ -1,3 +1,3 @@\n def mock_function():\n-    return 'old'\n+    return 'new'",
-            )
-        ]
-
-        mock_commits = [
-            PullRequestCommit(
-                id="abc123456789",
-                title="Add world greeting feature",
-                message="Add world greeting feature\n\nImplements the requested greeting functionality to improve user experience.",
-                author_name="Mock Author",
-                author_email="author@example.com",
-                committed_date="2024-01-01T12:00:00Z",
-                short_id="abc1234",
-            )
-        ]
-
-        mock_reviews = [
-            Review(
-                id=1,
-                author="ai-code-review-bot-dry-run",
-                state="COMMENTED",
-                body="Previous AI review (mock)",
-                submitted_at="2024-01-01T10:00:00Z",
-            )
-        ]
-
-        mock_comments = [
-            ReviewComment(
-                id=1,
-                author="mock_user",
-                body="Thanks for the review! I've addressed the concerns about error handling.",
-                created_at="2024-01-01T11:00:00Z",
-                in_reply_to_id=1,
-            )
-        ]
-
-        return PullRequestData(
-            info=mock_info,
-            diffs=mock_diffs,
-            commits=mock_commits,
-            reviews=mock_reviews,
-            comments=mock_comments,
-        )
-
-    async def post_review(
+    async def _post_review_impl(
         self, project_id: str, pr_number: int, review_content: str
     ) -> PostReviewResponse:
-        """Post review as a comment on the pull request.
+        """Forgejo-specific: post review.
 
         Args:
             project_id: Forgejo repository path (e.g., 'owner/repo')
@@ -437,10 +359,6 @@ class ForgejoClient(BasePlatformClient):
         Raises:
             ForgejoAPIError: If posting fails
         """
-        if self.config.dry_run:
-            # Return mock data for dry run
-            return self._create_mock_note_data(project_id, pr_number, review_content)
-
         owner, repo = project_id.split("/")
         try:
             # Create the comment on the PR
@@ -465,20 +383,6 @@ class ForgejoClient(BasePlatformClient):
             # Catch any other unexpected errors (should be rare)
             raise ForgejoAPIError(f"Unexpected error posting review: {e}") from e
 
-    def _create_mock_note_data(
-        self, project_id: str, pr_number: int, review_content: str
-    ) -> PostReviewResponse:
-        """Create mock note data for dry run mode."""
-        return PostReviewResponse(
-            id="mock_comment_123",
-            url=f"https://codeberg.org/{project_id}/pull/{pr_number}#issuecomment-mock_123",
-            created_at="2024-01-01T12:00:00Z",
-            author="AI Code Review (DRY RUN)",
-            content_preview=review_content[:100] + "..."
-            if len(review_content) > 100
-            else review_content,
-        )
-
     def get_platform_name(self) -> str:
         """Get the name of the platform."""
         return "forgejo"
@@ -486,3 +390,22 @@ class ForgejoClient(BasePlatformClient):
     def format_project_url(self, project_id: str) -> str:
         """Format the project URL for Forgejo."""
         return f"{self.config.forgejo_url}/repos/{project_id}"
+
+    # -------------------------------------------------------------------------
+    # Forgejo-specific mock method overrides
+    # -------------------------------------------------------------------------
+
+    def _get_mock_state(self) -> str:
+        """Forgejo uses 'open' state."""
+        return "open"
+
+    def _format_mock_pr_url(self, project_id: str, pr_number: int) -> str:
+        """Forgejo PR URL format."""
+        base_url = self.config.forgejo_url.rstrip("/")
+        return f"{base_url}/{project_id}/pull/{pr_number}"
+
+    def _format_mock_comment_url(self, project_id: str, pr_number: int) -> str:
+        """Forgejo comment URL format."""
+        return (
+            f"{self._format_mock_pr_url(project_id, pr_number)}#issuecomment-mock_123"
+        )

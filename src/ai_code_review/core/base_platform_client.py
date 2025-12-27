@@ -6,6 +6,7 @@ import asyncio
 import fnmatch
 import ssl
 from abc import ABC, abstractmethod
+from datetime import UTC, datetime, timedelta
 from pathlib import PurePath
 from typing import Any
 
@@ -17,8 +18,11 @@ from ai_code_review.models.config import Config
 from ai_code_review.models.platform import (
     PlatformClientInterface,
     PostReviewResponse,
+    PullRequestCommit,
     PullRequestData,
     PullRequestDiff,
+    PullRequestInfo,
+    ReviewComment,
 )
 
 logger = structlog.get_logger(__name__)
@@ -190,7 +194,10 @@ class BasePlatformClient(PlatformClientInterface, ABC):
 
         return None
 
-    @abstractmethod
+    # -------------------------------------------------------------------------
+    # Template Method pattern: Public methods handle dry-run, call _impl
+    # -------------------------------------------------------------------------
+
     async def get_authenticated_username(self) -> str:
         """Get username of authenticated user (bot).
 
@@ -203,21 +210,58 @@ class BasePlatformClient(PlatformClientInterface, ABC):
         Raises:
             PlatformAPIError: If API call fails
         """
-        pass
+        if self._authenticated_username is not None:
+            return self._authenticated_username
 
-    @abstractmethod
+        if self.config.dry_run:
+            self._authenticated_username = "ai-code-review-bot-dry-run"
+            return self._authenticated_username
+
+        self._authenticated_username = await self._get_authenticated_username_impl()
+        return self._authenticated_username
+
     async def get_pull_request_data(
         self, project_id: str, pr_number: int
     ) -> PullRequestData:
-        """Fetch complete pull/merge request data including diffs."""
-        pass
+        """Fetch complete pull/merge request data including diffs.
 
-    @abstractmethod
+        Handles dry-run mode automatically, returning mock data.
+        Subclasses implement _get_pull_request_data_impl for real API calls.
+
+        Args:
+            project_id: Platform-specific project identifier
+            pr_number: Pull/merge request number
+
+        Returns:
+            Complete pull request data with diffs
+        """
+        if self.config.dry_run:
+            return self._create_mock_pr_data(project_id, pr_number)
+
+        return await self._get_pull_request_data_impl(project_id, pr_number)
+
     async def post_review(
         self, project_id: str, pr_number: int, review_content: str
     ) -> PostReviewResponse:
-        """Post review as a comment on the pull/merge request."""
-        pass
+        """Post review as a comment on the pull/merge request.
+
+        Handles dry-run mode automatically, returning mock response.
+        Subclasses implement _post_review_impl for real API calls.
+
+        Args:
+            project_id: Platform-specific project identifier
+            pr_number: Pull/merge request number
+            review_content: The markdown content of the review to post
+
+        Returns:
+            Response containing comment information
+        """
+        if self.config.dry_run:
+            return self._create_mock_post_response(
+                project_id, pr_number, review_content
+            )
+
+        return await self._post_review_impl(project_id, pr_number, review_content)
 
     @abstractmethod
     def get_platform_name(self) -> str:
@@ -228,3 +272,117 @@ class BasePlatformClient(PlatformClientInterface, ABC):
     def format_project_url(self, project_id: str) -> str:
         """Format the project URL for this platform."""
         pass
+
+    # -------------------------------------------------------------------------
+    # Abstract implementation methods (subclasses must implement)
+    # -------------------------------------------------------------------------
+
+    @abstractmethod
+    async def _get_authenticated_username_impl(self) -> str:
+        """Platform-specific: get authenticated username. Called when not dry-run."""
+        pass
+
+    @abstractmethod
+    async def _get_pull_request_data_impl(
+        self, project_id: str, pr_number: int
+    ) -> PullRequestData:
+        """Platform-specific: fetch PR data. Called when not dry-run."""
+        pass
+
+    @abstractmethod
+    async def _post_review_impl(
+        self, project_id: str, pr_number: int, review_content: str
+    ) -> PostReviewResponse:
+        """Platform-specific: post review. Called when not dry-run."""
+        pass
+
+    # -------------------------------------------------------------------------
+    # Dry-run mock data methods (centralized to avoid duplication)
+    # Override _get_mock_state, _format_mock_pr_url, _format_mock_comment_url
+    # in subclasses for platform-specific behavior.
+    # -------------------------------------------------------------------------
+
+    def _get_mock_state(self) -> str:
+        """Mock PR state. Default: 'opened' (GitLab). Override for other platforms."""
+        return "opened"
+
+    def _format_mock_pr_url(self, project_id: str, pr_number: int) -> str:
+        """Mock PR URL. Default: GitLab style. Override for other platforms."""
+        return f"{self.format_project_url(project_id)}/-/merge_requests/{pr_number}"
+
+    def _format_mock_comment_url(self, project_id: str, pr_number: int) -> str:
+        """Mock comment URL. Default: GitLab style. Override for other platforms."""
+        return f"{self._format_mock_pr_url(project_id, pr_number)}#note_mock_123"
+
+    def _create_mock_pr_data(self, project_id: str, pr_number: int) -> PullRequestData:
+        """Create mock PR data for dry-run mode."""
+        # Use dynamic dates to prevent issues with time-based filtering logic
+        now = datetime.now(UTC)
+        commit_date = (now - timedelta(hours=2)).isoformat()
+        comment_date = (now - timedelta(hours=4)).isoformat()
+
+        mock_info = PullRequestInfo(
+            id=12345,
+            number=pr_number,
+            title=f"Mock PR {pr_number} for project {project_id}",
+            description="Mock pull request for testing",
+            source_branch="feature/mock-branch",
+            target_branch="main",
+            author="mock_user",
+            state=self._get_mock_state(),
+            web_url=self._format_mock_pr_url(project_id, pr_number),
+        )
+
+        mock_diffs = [
+            PullRequestDiff(
+                file_path="src/mock_file.py",
+                new_file=False,
+                diff="@@ -1,3 +1,3 @@\n def mock_function():\n-    return 'old'\n+    return 'new'",
+            )
+        ]
+
+        mock_commits = [
+            PullRequestCommit(
+                id="abc123456789",
+                title="Add mock feature",
+                message="Add mock feature\n\nImplements mock functionality for dry-run testing.",
+                author_name="Mock Author",
+                author_email="author@example.com",
+                committed_date=commit_date,
+                short_id="abc1234",
+            )
+        ]
+
+        # Include mock comments to enable Review Synthesis testing in dry-run mode
+        mock_comments = [
+            ReviewComment(
+                id=1,
+                author="mock_reviewer",
+                body="Mock comment for synthesis testing - previous review feedback",
+                created_at=comment_date,
+                resolved=False,
+            )
+        ]
+
+        return PullRequestData(
+            info=mock_info,
+            diffs=mock_diffs,
+            commits=mock_commits,
+            reviews=[],
+            comments=mock_comments,
+        )
+
+    def _create_mock_post_response(
+        self, project_id: str, pr_number: int, review_content: str
+    ) -> PostReviewResponse:
+        """Create mock post response for dry-run mode."""
+        now = datetime.now(UTC).isoformat()
+        return PostReviewResponse(
+            id="mock_comment_123",
+            url=self._format_mock_comment_url(project_id, pr_number),
+            created_at=now,
+            author="AI Code Review (DRY RUN)",
+            content_preview=review_content[:100] + "..."
+            if len(review_content) > 100
+            else review_content,
+        )

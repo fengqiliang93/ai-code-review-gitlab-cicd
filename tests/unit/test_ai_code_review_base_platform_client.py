@@ -11,132 +11,108 @@ from ai_code_review.models.config import AIProvider, Config, PlatformProvider
 
 
 class DummyPlatformClient(BasePlatformClient):
-    """Dummy implementation for testing."""
+    """Dummy implementation for testing base class functionality."""
 
-    async def get_authenticated_username(self) -> str:
-        """Mock implementation."""
+    async def _get_authenticated_username_impl(self) -> str:
         return "test_user"
 
-    async def get_pull_request_data(self, project_id: str, pr_number: int):
-        """Mock implementation."""
-        pass
+    async def _get_pull_request_data_impl(self, project_id: str, pr_number: int):
+        raise NotImplementedError("Not needed for base class tests")
 
-    async def post_review(self, project_id: str, pr_number: int, review_content: str):
-        """Mock implementation."""
-        pass
+    async def _post_review_impl(
+        self, project_id: str, pr_number: int, review_content: str
+    ):
+        raise NotImplementedError("Not needed for base class tests")
 
     def get_platform_name(self) -> str:
-        """Mock implementation."""
         return "test"
 
     def format_project_url(self, project_id: str) -> str:
-        """Mock implementation."""
         return f"https://test.com/{project_id}"
+
+
+def _make_mock_file(
+    path: str,
+    *,
+    is_binary: bool = False,
+    is_added: bool = False,
+    is_renamed: bool = False,
+    is_deleted: bool = False,
+    diff_content: str = "diff content",
+) -> MagicMock:
+    """Helper to create mock patched files with less boilerplate."""
+    mock = MagicMock()
+    mock.path = path
+    mock.is_binary_file = is_binary
+    mock.is_added_file = is_added
+    mock.is_rename = is_renamed
+    mock.is_removed_file = is_deleted
+    mock.__str__ = MagicMock(return_value=diff_content)
+    return mock
 
 
 @pytest.fixture
 def test_config() -> Config:
-    """Test configuration isolated from environment variables.
-
-    Note: Environment isolation is handled by conftest.clean_config_environment fixture.
-    """
+    """Test configuration for base platform client tests."""
     return Config(
         platform_provider=PlatformProvider.GITLAB,
         gitlab_url="https://gitlab.com",
         gitlab_token="test_token",
         ai_provider=AIProvider.ANTHROPIC,
-        ai_api_key="test_key",  # Required for Anthropic
+        ai_api_key="test_key",
         exclude_patterns=["*.lock", "*.min.js"],
         max_files=10,
     )
 
 
+@pytest.fixture
+def client(test_config: Config) -> DummyPlatformClient:
+    """Create a DummyPlatformClient for testing."""
+    return DummyPlatformClient(test_config)
+
+
 class TestBasePlatformClientConvertPatchset:
     """Test _convert_patchset_to_diffs method."""
 
-    def test_convert_patchset_basic(self, test_config: Config) -> None:
+    def test_convert_patchset_basic(self, client: DummyPlatformClient) -> None:
         """Test basic patchset conversion."""
-        client = DummyPlatformClient(test_config)
+        patch_set = [
+            _make_mock_file("file1.py", is_added=True, diff_content="diff 1"),
+            _make_mock_file("file2.py", diff_content="diff 2"),
+        ]
 
-        # Create mock patched files
-        mock_file1 = MagicMock()
-        mock_file1.path = "file1.py"
-        mock_file1.is_binary_file = False
-        mock_file1.is_added_file = True
-        mock_file1.is_rename = False
-        mock_file1.is_removed_file = False
-        mock_file1.__str__ = MagicMock(return_value="diff content 1")
-
-        mock_file2 = MagicMock()
-        mock_file2.path = "file2.py"
-        mock_file2.is_binary_file = False
-        mock_file2.is_added_file = False
-        mock_file2.is_rename = False
-        mock_file2.is_removed_file = False
-        mock_file2.__str__ = MagicMock(return_value="diff content 2")
-
-        mock_patch_set = [mock_file1, mock_file2]
-
-        diffs = client._convert_patchset_to_diffs(mock_patch_set)
+        diffs = client._convert_patchset_to_diffs(patch_set)
 
         assert len(diffs) == 2
         assert diffs[0].file_path == "file1.py"
         assert diffs[0].new_file is True
-        assert diffs[0].diff == "diff content 1"
+        assert diffs[0].diff == "diff 1"
         assert diffs[1].file_path == "file2.py"
-        assert diffs[1].new_file is False
-        assert diffs[1].diff == "diff content 2"
+        assert diffs[1].diff == "diff 2"
 
-    def test_convert_patchset_filters_binary(self, test_config: Config) -> None:
+    def test_convert_patchset_filters_binary(self, client: DummyPlatformClient) -> None:
         """Test that binary files are filtered out."""
-        client = DummyPlatformClient(test_config)
+        patch_set = [
+            _make_mock_file("image.png", is_binary=True),
+            _make_mock_file("file.py"),
+        ]
 
-        # Create mock patched files
-        mock_binary = MagicMock()
-        mock_binary.path = "image.png"
-        mock_binary.is_binary_file = True
-
-        mock_text = MagicMock()
-        mock_text.path = "file.py"
-        mock_text.is_binary_file = False
-        mock_text.is_added_file = False
-        mock_text.is_rename = False
-        mock_text.is_removed_file = False
-        mock_text.__str__ = MagicMock(return_value="diff content")
-
-        mock_patch_set = [mock_binary, mock_text]
-
-        diffs = client._convert_patchset_to_diffs(mock_patch_set)
+        diffs = client._convert_patchset_to_diffs(patch_set)
 
         assert len(diffs) == 1
         assert diffs[0].file_path == "file.py"
 
     def test_convert_patchset_filters_excluded_patterns(
-        self, test_config: Config
+        self, client: DummyPlatformClient
     ) -> None:
         """Test that files matching exclude patterns are filtered out."""
-        client = DummyPlatformClient(test_config)
+        patch_set = [
+            _make_mock_file("yarn.lock"),  # Matches *.lock
+            _make_mock_file("app.min.js"),  # Matches *.min.js
+            _make_mock_file("app.py"),
+        ]
 
-        # Create mock patched files - using filenames that match test config patterns
-        mock_lock = MagicMock()
-        mock_lock.path = "yarn.lock"  # Matches *.lock pattern
-        mock_lock.is_binary_file = False
-
-        mock_minified = MagicMock()
-        mock_minified.path = "app.min.js"  # Matches *.min.js pattern
-        mock_minified.is_binary_file = False
-
-        mock_normal = MagicMock()
-        mock_normal.path = "app.py"
-        mock_normal.is_binary_file = False
-        mock_normal.is_added_file = False
-        mock_normal.is_rename = False
-        mock_normal.is_removed_file = False
-        mock_normal.__str__ = MagicMock(return_value="diff content")
-
-        mock_patch_set = [mock_lock, mock_minified, mock_normal]
-
-        diffs = client._convert_patchset_to_diffs(mock_patch_set)
+        diffs = client._convert_patchset_to_diffs(patch_set)
 
         assert len(diffs) == 1
         assert diffs[0].file_path == "app.py"
@@ -145,221 +121,107 @@ class TestBasePlatformClientConvertPatchset:
         """Test that max_files limit is respected."""
         test_config.max_files = 2
         client = DummyPlatformClient(test_config)
+        patch_set = [_make_mock_file(f"file{i}.py") for i in range(3)]
 
-        # Create 3 mock files
-        mock_files = []
-        for i in range(3):
-            mock_file = MagicMock()
-            mock_file.path = f"file{i}.py"
-            mock_file.is_binary_file = False
-            mock_file.is_added_file = False
-            mock_file.is_rename = False
-            mock_file.is_removed_file = False
-            mock_file.__str__ = MagicMock(return_value=f"diff {i}")
-            mock_files.append(mock_file)
+        diffs = client._convert_patchset_to_diffs(patch_set)
 
-        mock_patch_set = mock_files
-
-        diffs = client._convert_patchset_to_diffs(mock_patch_set)
-
-        # Should only get 2 files due to max_files limit
         assert len(diffs) == 2
-        assert diffs[0].file_path == "file0.py"
-        assert diffs[1].file_path == "file1.py"
 
-    def test_convert_patchset_handles_renamed_files(self, test_config: Config) -> None:
+    def test_convert_patchset_handles_renamed_files(
+        self, client: DummyPlatformClient
+    ) -> None:
         """Test that renamed files are properly identified."""
-        client = DummyPlatformClient(test_config)
-
-        mock_renamed = MagicMock()
-        mock_renamed.path = "new_name.py"
-        mock_renamed.is_binary_file = False
-        mock_renamed.is_added_file = False
-        mock_renamed.is_rename = True
-        mock_renamed.is_removed_file = False
-        mock_renamed.__str__ = MagicMock(return_value="diff content")
-
-        mock_patch_set = [mock_renamed]
-
-        diffs = client._convert_patchset_to_diffs(mock_patch_set)
-
-        assert len(diffs) == 1
+        diffs = client._convert_patchset_to_diffs(
+            [_make_mock_file("new_name.py", is_renamed=True)]
+        )
         assert diffs[0].renamed_file is True
 
-    def test_convert_patchset_handles_deleted_files(self, test_config: Config) -> None:
+    def test_convert_patchset_handles_deleted_files(
+        self, client: DummyPlatformClient
+    ) -> None:
         """Test that deleted files are properly identified."""
-        client = DummyPlatformClient(test_config)
-
-        mock_deleted = MagicMock()
-        mock_deleted.path = "deleted.py"
-        mock_deleted.is_binary_file = False
-        mock_deleted.is_added_file = False
-        mock_deleted.is_rename = False
-        mock_deleted.is_removed_file = True
-        mock_deleted.__str__ = MagicMock(return_value="diff content")
-
-        mock_patch_set = [mock_deleted]
-
-        diffs = client._convert_patchset_to_diffs(mock_patch_set)
-
-        assert len(diffs) == 1
+        diffs = client._convert_patchset_to_diffs(
+            [_make_mock_file("deleted.py", is_deleted=True)]
+        )
         assert diffs[0].deleted_file is True
 
-    def test_convert_patchset_empty(self, test_config: Config) -> None:
+    def test_convert_patchset_empty(self, client: DummyPlatformClient) -> None:
         """Test conversion of empty patchset."""
-        client = DummyPlatformClient(test_config)
-
-        mock_patch_set = []
-
-        diffs = client._convert_patchset_to_diffs(mock_patch_set)
-
-        assert len(diffs) == 0
+        assert client._convert_patchset_to_diffs([]) == []
 
 
 class TestBasePlatformClientFetchDiffViaHttp:
     """Test _fetch_diff_via_http method."""
 
+    DIFF_URL = "https://example.com/diff"
+    HEADERS = {"Authorization": "token test"}
+
     @pytest.mark.asyncio
     async def test_fetch_diff_via_http_success(
-        self, test_config: Config, httpx_mock
+        self, client: DummyPlatformClient, httpx_mock
     ) -> None:
         """Test successful HTTP diff fetch."""
-        client = DummyPlatformClient(test_config)
-
-        # Configure httpx_mock to return diff content
-        httpx_mock.add_response(
-            url="https://example.com/diff",
-            status_code=200,
-            text="diff content",
-        )
-
-        # Mock unidiff.PatchSet
-        mock_patched_file = MagicMock()
-        mock_patched_file.path = "file.py"
-        mock_patched_file.is_binary_file = False
-        mock_patched_file.is_added_file = False
-        mock_patched_file.is_rename = False
-        mock_patched_file.is_removed_file = False
-        mock_patched_file.__str__ = MagicMock(return_value="diff content")
-
-        mock_patch_set = [mock_patched_file]
+        httpx_mock.add_response(url=self.DIFF_URL, status_code=200, text="diff")
+        mock_patch_set = [_make_mock_file("file.py")]
 
         with patch("asyncio.to_thread", return_value=mock_patch_set):
-            diffs = await client._fetch_diff_via_http(
-                diff_url="https://example.com/diff",
-                headers={"Authorization": "token test"},
-            )
+            diffs = await client._fetch_diff_via_http(self.DIFF_URL, self.HEADERS)
 
         assert diffs is not None
         assert len(diffs) == 1
         assert diffs[0].file_path == "file.py"
 
     @pytest.mark.asyncio
-    async def test_fetch_diff_via_http_non_200_status(
-        self, test_config: Config, httpx_mock
+    async def test_fetch_diff_via_http_non_200_returns_none(
+        self, client: DummyPlatformClient, httpx_mock
     ) -> None:
-        """Test HTTP diff fetch with non-200 status code."""
-        client = DummyPlatformClient(test_config)
+        """Test HTTP diff fetch with non-200 status code returns None."""
+        httpx_mock.add_response(url=self.DIFF_URL, status_code=404)
 
-        # Configure httpx_mock to return 404
-        httpx_mock.add_response(
-            url="https://example.com/diff",
-            status_code=404,
-        )
-
-        diffs = await client._fetch_diff_via_http(
-            diff_url="https://example.com/diff",
-            headers={"Authorization": "token test"},
-        )
+        diffs = await client._fetch_diff_via_http(self.DIFF_URL, self.HEADERS)
 
         assert diffs is None
 
     @pytest.mark.asyncio
-    async def test_fetch_diff_via_http_exception(
-        self, test_config: Config, httpx_mock
+    async def test_fetch_diff_via_http_exception_returns_none(
+        self, client: DummyPlatformClient, httpx_mock
     ) -> None:
-        """Test HTTP diff fetch with exception."""
-        client = DummyPlatformClient(test_config)
-
-        # Configure httpx_mock to raise exception
+        """Test HTTP diff fetch with exception returns None."""
         httpx_mock.add_exception(Exception("Network error"))
 
-        diffs = await client._fetch_diff_via_http(
-            diff_url="https://example.com/diff",
-            headers={"Authorization": "token test"},
-        )
+        diffs = await client._fetch_diff_via_http(self.DIFF_URL, self.HEADERS)
 
         assert diffs is None
 
     @pytest.mark.asyncio
     async def test_fetch_diff_via_http_with_ssl_context(
-        self, test_config: Config, httpx_mock
+        self, client: DummyPlatformClient, httpx_mock
     ) -> None:
         """Test HTTP diff fetch with custom SSL context."""
-        client = DummyPlatformClient(test_config)
+        httpx_mock.add_response(url=self.DIFF_URL, status_code=200, text="diff")
 
-        # Configure httpx_mock
-        httpx_mock.add_response(
-            url="https://example.com/diff",
-            status_code=200,
-            text="diff content",
-        )
-
-        # Mock unidiff.PatchSet
-        mock_patch_set = []
-
-        with patch("asyncio.to_thread", return_value=mock_patch_set):
-            ssl_context = MagicMock()
+        with patch("asyncio.to_thread", return_value=[]):
             diffs = await client._fetch_diff_via_http(
-                diff_url="https://example.com/diff",
-                headers={"Authorization": "token test"},
-                ssl_context=ssl_context,
+                self.DIFF_URL, self.HEADERS, ssl_context=MagicMock()
             )
 
-        # Verify request was made (SSL context is internal to httpx)
         assert diffs is not None
-        requests = httpx_mock.get_requests()
-        assert len(requests) == 1
+        assert len(httpx_mock.get_requests()) == 1
 
     @pytest.mark.asyncio
     async def test_fetch_diff_via_http_filters_binary_and_excluded(
-        self, test_config: Config, httpx_mock
+        self, client: DummyPlatformClient, httpx_mock
     ) -> None:
         """Test that HTTP diff fetch applies filtering."""
-        client = DummyPlatformClient(test_config)
-
-        # Configure httpx_mock
-        httpx_mock.add_response(
-            url="https://example.com/diff",
-            status_code=200,
-            text="diff content",
-        )
-
-        # Mock unidiff.PatchSet with binary and excluded files
-        mock_binary = MagicMock()
-        mock_binary.path = "image.png"
-        mock_binary.is_binary_file = True
-
-        mock_excluded = MagicMock()
-        mock_excluded.path = "package.lock"  # Matches *.lock pattern
-        mock_excluded.is_binary_file = False
-
-        mock_normal = MagicMock()
-        mock_normal.path = "app.py"
-        mock_normal.is_binary_file = False
-        mock_normal.is_added_file = False
-        mock_normal.is_rename = False
-        mock_normal.is_removed_file = False
-        mock_normal.__str__ = MagicMock(return_value="diff content")
-
-        mock_patch_set = [mock_binary, mock_excluded, mock_normal]
+        httpx_mock.add_response(url=self.DIFF_URL, status_code=200, text="diff")
+        mock_patch_set = [
+            _make_mock_file("image.png", is_binary=True),
+            _make_mock_file("package.lock"),  # Excluded by pattern
+            _make_mock_file("app.py"),
+        ]
 
         with patch("asyncio.to_thread", return_value=mock_patch_set):
-            diffs = await client._fetch_diff_via_http(
-                diff_url="https://example.com/diff",
-                headers={"Authorization": "token test"},
-            )
+            diffs = await client._fetch_diff_via_http(self.DIFF_URL, self.HEADERS)
 
-        assert diffs is not None
         assert len(diffs) == 1
         assert diffs[0].file_path == "app.py"

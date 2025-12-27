@@ -129,12 +129,14 @@ class TestLocalGitClient:
     async def test_get_pull_request_data_dry_run(
         self, local_client: LocalGitClient
     ) -> None:
-        """Test getting pull request data in dry run mode."""
+        """Test getting pull request data in dry run mode uses centralized mock."""
         local_client.config.dry_run = True
         pr_data = await local_client.get_pull_request_data("local", 0)
 
         assert pr_data.__class__.__name__ == "PullRequestData"
-        assert pr_data.info.title == "Mock Local Review"
+        # Uses centralized mock from BasePlatformClient
+        assert pr_data.info.title == "Mock PR 0 for project local"
+        assert pr_data.info.state == "local"  # Local-specific override
 
     @pytest.mark.asyncio
     async def test_get_pull_request_data_success(
@@ -246,11 +248,15 @@ class TestLocalGitClient:
         assert "-old" in content
 
     def test_create_mock_pr_data(self, local_client: LocalGitClient) -> None:
-        """Test creating mock PR data."""
+        """Test creating mock PR data uses centralized method from base class."""
         pr_data = local_client._create_mock_pr_data("local", 0)
 
         assert pr_data.__class__.__name__ == "PullRequestData"
-        assert pr_data.info.title == "Mock Local Review"
+        # Uses centralized mock from BasePlatformClient
+        assert pr_data.info.title == "Mock PR 0 for project local"
+        # Local-specific overrides are applied
+        assert pr_data.info.state == "local"
+        assert pr_data.info.web_url == "file://mock-repo"
 
     @pytest.mark.asyncio
     async def test_get_merge_base_success(self, local_client: LocalGitClient) -> None:

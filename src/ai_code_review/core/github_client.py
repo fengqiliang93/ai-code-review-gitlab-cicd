@@ -43,8 +43,8 @@ class GitHubClient(BasePlatformClient):
             )
         return self._github_client
 
-    async def get_authenticated_username(self) -> str:
-        """Get GitHub username with caching.
+    async def _get_authenticated_username_impl(self) -> str:
+        """GitHub-specific implementation to get authenticated username.
 
         Returns:
             GitHub username (login) of the authenticated user
@@ -52,29 +52,19 @@ class GitHubClient(BasePlatformClient):
         Raises:
             GitHubAPIError: If getting user fails
         """
-        if self._authenticated_username is not None:
-            return self._authenticated_username
-
-        if self.config.dry_run:
-            self._authenticated_username = "ai-code-review-bot-dry-run"
-            return self._authenticated_username
-
         try:
             # Get authenticated user using thread pool for blocking call
             user = await asyncio.to_thread(self.github_client.get_user)
-            self._authenticated_username = user.login
-            logger.info(
-                "Authenticated as GitHub user", username=self._authenticated_username
-            )
-            return self._authenticated_username
+            logger.info("Authenticated as GitHub user", username=user.login)
+            return user.login
 
         except GithubException as e:
             raise GitHubAPIError(f"Failed to get authenticated user: {e}") from e
 
-    async def get_pull_request_data(
+    async def _get_pull_request_data_impl(
         self, project_id: str, pr_number: int
     ) -> PullRequestData:
-        """Fetch complete pull request data including diffs.
+        """GitHub-specific implementation to fetch PR data.
 
         Args:
             project_id: GitHub repository path (e.g., 'owner/repo')
@@ -86,10 +76,6 @@ class GitHubClient(BasePlatformClient):
         Raises:
             GitHubAPIError: If API call fails
         """
-        if self.config.dry_run:
-            # Return mock data for dry run
-            return self._create_mock_pr_data(project_id, pr_number)
-
         try:
             # Get repository using thread pool for blocking call
             repo: Repository = await asyncio.to_thread(
@@ -394,72 +380,27 @@ class GitHubClient(BasePlatformClient):
             logger.warning("Failed to fetch reviews/comments", error=str(e))
             return [], []
 
-    def _create_mock_pr_data(self, project_id: str, pr_number: int) -> PullRequestData:
-        """Create mock pull request data for dry run mode."""
-        mock_info = PullRequestInfo(
-            id=12345,
-            number=pr_number,
-            title=f"Mock PR {pr_number} for project {project_id}",
-            description="Mock pull request for testing",
-            source_branch="feature/mock-branch",
-            target_branch="main",
-            author="mock_user",
-            state="open",
-            web_url=f"https://github.com/{project_id}/pull/{pr_number}",
-        )
+    # -------------------------------------------------------------------------
+    # GitHub-specific mock method overrides
+    # -------------------------------------------------------------------------
 
-        mock_diffs = [
-            PullRequestDiff(
-                file_path="src/mock_file.py",
-                new_file=False,
-                diff="@@ -1,3 +1,3 @@\n def mock_function():\n-    return 'old'\n+    return 'new'",
-            )
-        ]
+    def _get_mock_state(self) -> str:
+        """GitHub uses 'open' instead of GitLab's 'opened'."""
+        return "open"
 
-        mock_commits = [
-            PullRequestCommit(
-                id="abc123456789",
-                title="Add world greeting feature",
-                message="Add world greeting feature\n\nImplements the requested greeting functionality to improve user experience.",
-                author_name="Mock Author",
-                author_email="author@example.com",
-                committed_date="2024-01-01T12:00:00Z",
-                short_id="abc1234",
-            )
-        ]
+    def _format_mock_pr_url(self, project_id: str, pr_number: int) -> str:
+        """GitHub PR URL format: /owner/repo/pull/N."""
+        return f"{self.format_project_url(project_id)}/pull/{pr_number}"
 
-        mock_reviews = [
-            Review(
-                id=1,
-                author="ai-code-review-bot-dry-run",
-                state="COMMENTED",
-                body="Previous AI review (mock)",
-                submitted_at="2024-01-01T10:00:00Z",
-            )
-        ]
+    def _format_mock_comment_url(self, project_id: str, pr_number: int) -> str:
+        """GitHub comment URL format."""
+        base_url = self._format_mock_pr_url(project_id, pr_number)
+        return f"{base_url}#issuecomment-mock_123"
 
-        mock_comments = [
-            ReviewComment(
-                id=1,
-                author="mock_user",
-                body="Thanks for the review! I've addressed the concerns about error handling.",
-                created_at="2024-01-01T11:00:00Z",
-                in_reply_to_id=1,
-            )
-        ]
-
-        return PullRequestData(
-            info=mock_info,
-            diffs=mock_diffs,
-            commits=mock_commits,
-            reviews=mock_reviews,
-            comments=mock_comments,
-        )
-
-    async def post_review(
+    async def _post_review_impl(
         self, project_id: str, pr_number: int, review_content: str
     ) -> PostReviewResponse:
-        """Post review as a comment on the pull request.
+        """GitHub-specific implementation to post review.
 
         Args:
             project_id: GitHub repository path (e.g., 'owner/repo')
@@ -472,10 +413,6 @@ class GitHubClient(BasePlatformClient):
         Raises:
             GitHubAPIError: If posting fails
         """
-        if self.config.dry_run:
-            # Return mock data for dry run
-            return self._create_mock_note_data(project_id, pr_number, review_content)
-
         try:
             # Get repository using thread pool for blocking call
             repo: Repository = await asyncio.to_thread(
@@ -505,20 +442,6 @@ class GitHubClient(BasePlatformClient):
         except Exception as e:
             # Catch any other unexpected errors (should be rare)
             raise GitHubAPIError(f"Unexpected error posting review: {e}") from e
-
-    def _create_mock_note_data(
-        self, project_id: str, pr_number: int, review_content: str
-    ) -> PostReviewResponse:
-        """Create mock note data for dry run mode."""
-        return PostReviewResponse(
-            id="mock_comment_123",
-            url=f"https://github.com/{project_id}/pull/{pr_number}#issuecomment-mock_123",
-            created_at="2024-01-01T12:00:00Z",
-            author="AI Code Review (DRY RUN)",
-            content_preview=review_content[:100] + "..."
-            if len(review_content) > 100
-            else review_content,
-        )
 
     def get_platform_name(self) -> str:
         """Get the name of the platform."""

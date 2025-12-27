@@ -120,7 +120,11 @@ class TestGitLabClient:
 
     @pytest.mark.asyncio
     async def test_gitlab_client_ssl_cert_url_download(self, tmp_path: Path) -> None:
-        """Test GitLab client with SSL certificate URL download."""
+        """Test GitLab client with SSL certificate URL download.
+
+        Note: SSL initialization only happens in non-dry-run mode when
+        _get_pull_request_data_impl is called. We test SSL via get_authenticated_username.
+        """
         from ai_code_review.models.config import AIProvider
 
         config = Config(
@@ -130,18 +134,25 @@ class TestGitLabClient:
             ai_model="qwen2.5-coder:14b",
             ssl_cert_url="https://internal-ca.com/cert.crt",
             ssl_cert_cache_dir=str(tmp_path / "ssl_cache"),
-            dry_run=True,  # Use dry run to avoid complex mocking
+            dry_run=False,  # Need non-dry-run to test SSL initialization
         )
         client = GitLabClient(config)
 
         # Mock certificate path that would be downloaded
         mock_cert_path = str(tmp_path / "ssl_cache" / "cert_downloaded.pem")
 
-        with patch.object(client._ssl_manager, "get_certificate_path") as mock_get_cert:
+        with (
+            patch.object(client._ssl_manager, "get_certificate_path") as mock_get_cert,
+            patch("gitlab.Gitlab") as mock_gitlab,
+        ):
             mock_get_cert.return_value = mock_cert_path
+            # Mock the GitLab client to avoid actual API calls
+            mock_gl = MagicMock()
+            mock_gl.user = MagicMock(username="test_user")
+            mock_gitlab.return_value = mock_gl
 
-            # Call a method that triggers SSL initialization (dry run)
-            result = await client.get_pull_request_data("test/project", 123)
+            # Call a method that triggers SSL initialization
+            await client.get_authenticated_username()
 
             # Verify certificate download was attempted
             mock_get_cert.assert_called_once_with(
@@ -153,14 +164,15 @@ class TestGitLabClient:
             assert client._ssl_initialized is True
             assert client._ssl_cert_path == mock_cert_path
 
-            # Verify dry run result
-            assert result.info.number == 123
-
     @pytest.mark.asyncio
     async def test_gitlab_client_ssl_cert_download_failure_fallback(
         self, tmp_path: Path
     ) -> None:
-        """Test fallback to ssl_verify when certificate download fails."""
+        """Test fallback to ssl_verify when certificate download fails.
+
+        Note: SSL initialization happens in non-dry-run mode when implementation
+        methods are called. We test via get_authenticated_username.
+        """
         from ai_code_review.models.config import AIProvider
 
         config = Config(
@@ -171,23 +183,27 @@ class TestGitLabClient:
             ssl_cert_url="https://internal-ca.com/cert.crt",
             ssl_verify=False,  # Fallback value
             ssl_cert_cache_dir=str(tmp_path / "ssl_cache"),
-            dry_run=True,  # Use dry run to avoid complex mocking
+            dry_run=False,  # Need non-dry-run to test SSL initialization
         )
         client = GitLabClient(config)
 
-        with patch.object(client._ssl_manager, "get_certificate_path") as mock_get_cert:
+        with (
+            patch.object(client._ssl_manager, "get_certificate_path") as mock_get_cert,
+            patch("gitlab.Gitlab") as mock_gitlab,
+        ):
             # Mock failed certificate download
             mock_get_cert.side_effect = ValueError("Download failed")
+            # Mock the GitLab client to avoid actual API calls
+            mock_gl = MagicMock()
+            mock_gl.user = MagicMock(username="test_user")
+            mock_gitlab.return_value = mock_gl
 
             # Call a method that triggers SSL initialization
-            result = await client.get_pull_request_data("test/project", 123)
+            await client.get_authenticated_username()
 
             # Verify SSL initialization attempted but failed gracefully
             assert client._ssl_initialized is True
             assert client._ssl_cert_path is None  # Should be None due to failure
-
-            # Verify dry run result still works
-            assert result.info.number == 123
 
     @pytest.mark.asyncio
     async def test_dry_run_mode(self, dry_run_config: Config) -> None:
@@ -198,7 +214,9 @@ class TestGitLabClient:
 
         assert isinstance(result, PullRequestData)
         assert result.info.number == 123
-        assert result.info.title == "Mock MR 123 for project test/project"
+        # Uses centralized mock from BasePlatformClient
+        assert result.info.title == "Mock PR 123 for project test/project"
+        assert result.info.state == "opened"  # GitLab default state
         assert len(result.diffs) == 1
         assert result.diffs[0].file_path == "src/mock_file.py"
 

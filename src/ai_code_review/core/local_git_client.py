@@ -55,35 +55,27 @@ class LocalGitClient(BasePlatformClient):
         """Set the target branch for comparison."""
         self._target_branch = target_branch
 
-    async def get_authenticated_username(self) -> str:
-        """Get Git username for local mode.
+    async def _get_authenticated_username_impl(self) -> str:
+        """Local-specific implementation to get Git username.
 
         Returns:
             Git config user.name or 'local-user' as fallback
-
-        Raises:
-            GitLocalError: If git operations fail
         """
-        if self._authenticated_username is not None:
-            return self._authenticated_username
-
         try:
             # Get username from git config
             username = await self._get_current_user()
-            self._authenticated_username = username
             logger.info("Authenticated as local Git user", username=username)
-            return self._authenticated_username
+            return username
 
         except Exception as e:
             # Fallback to generic username
             logger.warning("Failed to get Git user, using fallback", error=str(e))
-            self._authenticated_username = "local-user"
-            return self._authenticated_username
+            return "local-user"
 
-    async def get_pull_request_data(
+    async def _get_pull_request_data_impl(
         self, project_id: str, pr_number: int
     ) -> PullRequestData:
-        """Fetch local git changes as if they were a pull request.
+        """Local-specific implementation to fetch git changes as PR data.
 
         Args:
             project_id: Ignored for local mode (can be "local")
@@ -95,10 +87,6 @@ class LocalGitClient(BasePlatformClient):
         Raises:
             GitLocalError: If git operations fail
         """
-        if self.config.dry_run:
-            # Return mock data for dry run
-            return self._create_mock_pr_data(project_id, pr_number)
-
         try:
             # Get current branch
             current_branch = await self._get_current_branch()
@@ -421,15 +409,10 @@ class LocalGitClient(BasePlatformClient):
     async def post_review(
         self, project_id: str, pr_number: int, review_content: str
     ) -> PostReviewResponse:
-        """Post review is not applicable for local mode.
+        """Post review is not supported in local mode, even in dry-run.
 
-        Args:
-            project_id: Ignored for local mode
-            pr_number: Ignored for local mode
-            review_content: The review content (would be saved to file or displayed)
-
-        Returns:
-            Mock response indicating local review was completed
+        This override ensures consistent behavior: local mode never posts reviews,
+        regardless of dry-run setting, to avoid UX confusion.
 
         Raises:
             GitLocalError: Always, as posting is not supported in local mode
@@ -439,6 +422,12 @@ class LocalGitClient(BasePlatformClient):
             "Use --output-file to save the review or view it in terminal."
         )
 
+    async def _post_review_impl(
+        self, project_id: str, pr_number: int, review_content: str
+    ) -> PostReviewResponse:
+        """Not used - post_review override handles all cases."""
+        raise GitLocalError("Posting reviews is not supported in local mode.")
+
     def get_platform_name(self) -> str:
         """Get the platform name."""
         return "local"
@@ -447,44 +436,18 @@ class LocalGitClient(BasePlatformClient):
         """Format the project URL for local repositories."""
         return f"file://{Path(self.repo.working_dir)}"
 
-    def _create_mock_pr_data(self, project_id: str, pr_number: int) -> PullRequestData:
-        """Create mock PR data for dry run mode."""
-        pr_info = PullRequestInfo(
-            id=0,
-            number=0,
-            title="Mock Local Review",
-            description="Dry run mode - no actual git operations performed",
-            source_branch="mock-branch",
-            target_branch="main",
-            author="mock-user",
-            state="local",
-            web_url="file://mock-repo",
-        )
+    # -------------------------------------------------------------------------
+    # Local-specific mock method overrides
+    # -------------------------------------------------------------------------
 
-        mock_diff = PullRequestDiff(
-            file_path="example.py",
-            new_file=False,
-            renamed_file=False,
-            deleted_file=False,
-            diff="""@@ -1,3 +1,4 @@
- def example_function():
-+    # Mock change for dry run
-     print("Hello, world!")
-     return True""",
-        )
+    def _get_mock_state(self) -> str:
+        """Local mode uses 'local' state."""
+        return "local"
 
-        mock_commit = PullRequestCommit(
-            id="abcd1234",
-            title="Mock commit for dry run",
-            message="Mock commit for dry run",
-            author_name="mock-user",
-            author_email="mock@example.com",
-            committed_date="2024-01-01T00:00:00+00:00",
-            short_id="abcd123",
-        )
+    def _format_mock_pr_url(self, project_id: str, pr_number: int) -> str:
+        """Local mode uses file:// URLs."""
+        return "file://mock-repo"
 
-        return PullRequestData(
-            info=pr_info,
-            diffs=[mock_diff],
-            commits=[mock_commit],
-        )
+    def _format_mock_comment_url(self, project_id: str, pr_number: int) -> str:
+        """Local mode doesn't have comment URLs."""
+        return "file://mock-repo#local-review"
