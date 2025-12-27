@@ -1,18 +1,28 @@
+{#
+  Template for local terminal reviews (simple format, no HTML).
+
+  SECURITY NOTE: Do NOT add `| e` (HTML escape) filter to variables.
+  - The `| e` filter converts quotes to HTML entities (e.g., ' → &#39;)
+  - This breaks markdown readability without providing security benefit
+  - Terminal output doesn't render HTML, so XSS is not a concern
+  - autoescape=False is set intentionally in templates.py
+  - See: src/ai_code_review/utils/templates.py for full security rationale
+#}
 ## Local Code Review
 
 ### 🔍 Code Analysis
 
-{{ review.general_feedback | e }}
+{{ review.general_feedback }}
 
 {% if review.file_reviews %}
 ### 📂 File Reviews
 
 {% for file_review in review.file_reviews %}
-**📄 `{{ file_review.file_path | e }}`** - {{ file_review.summary | e }}
+**📄 `{{ file_review.file_path }}`** - {{ file_review.summary }}
 {% for comment in file_review.comments %}
-- **{{ comment.severity | title }}** [{{ comment.issue_type | title }}]: {{ comment.description | e }}
+- **{{ comment.severity | title }}** [{{ comment.issue_type | title }}]: {{ comment.description }}
 {% if comment.suggestion %}
-  - Suggestion: {{ comment.suggestion | e }}
+  - Suggestion: {{ comment.suggestion }}
 {% endif %}
 {% if comment.code_example %}
 
@@ -28,7 +38,7 @@
 {% if file_review.questions %}
 - Questions:
 {% for question in file_review.questions %}
-  - {{ question | e }}
+  - {{ question }}
 {% endfor %}
 {% endif %}
 
@@ -37,19 +47,18 @@
 
 ### ✅ Summary
 
-**Overall Assessment:** {{ review.overall_assessment | e }}
+**Overall Assessment:** {{ review.overall_assessment }}
 
 {% if review.priority_issues %}
 **Priority Issues:**
 {% for issue in review.priority_issues %}
-- {{ issue | e }}
+- {{ issue }}
 {% endfor %}
 {% endif %}
 
 {% if review.minor_suggestions %}
 **Minor Suggestions:**
 {% for suggestion in review.minor_suggestions %}
-- {{ suggestion | e }}
+- {{ suggestion }}
 {% endfor %}
 {% endif %}
-

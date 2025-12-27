@@ -114,7 +114,7 @@ tests/
   - **Chain Construction** (`utils/prompts.py`): Use `llm.with_structured_output(CodeReview)` for structured models, fallback to `StrOutputParser` for non-supporting models
   - **No Format Instructions**: Prompts should focus on analysis quality (CoT reasoning, examples) - structure is defined by Pydantic schema
   - **Template Rendering** (`utils/templates.py`): Always use `render_review()` to convert `CodeReview` to markdown - never manual string formatting
-  - **Template Files** (`utils/review_templates/*.j2`): Use Jinja2 syntax, `autoescape=False`, apply `|e` filter to user-controlled variables
+  - **Template Files** (`utils/review_templates/*.j2`): Use Jinja2 syntax, `autoescape=False`, do NOT use `|e` filter (see Review Anti-Patterns)
   - **Template Packaging**: Templates use `PackageLoader("ai_code_review.utils", "review_templates")` - automatically included by hatchling from `src/`. DO NOT add `force-include` (causes duplicate file warnings)
   - **Response Type Handling** (`review_engine.py`): Handle `CodeReview`, `dict`, `str`, and `None` responses - never assume single type
   - **Fallback Detection**: Check for legacy string output by testing for empty `file_reviews` and specific `overall_assessment` markers
@@ -233,6 +233,13 @@ tests/
   - Draft PR/MR detection
   - Review that all skip reasons return proper exit code 0
 
+- **❌ Adding `| e` (HTML escape filter) to Jinja2 template variables**:
+  - **Why it's wrong**: The `| e` filter converts quotes to HTML entities (e.g., `'` → `&#39;`), breaking markdown readability
+  - **What happens if added**: Reviews contain escaped characters like `&#39;`, `&quot;`, degrading user experience
+  - **Why it's safe to omit**: GitLab/GitHub sanitize HTML before rendering; terminal output doesn't interpret HTML
+  - **Correct solution**: No escaping needed; `autoescape=False` is set intentionally in `templates.py`
+  - **Documentation**: See security note in `src/ai_code_review/utils/templates.py` and comment block in `.j2` templates
+
 ## Common Pitfalls & Anti-Patterns
 
 *   **❌ Using `default_factory` with field references** (commit `8fbf91b`):
@@ -315,11 +322,11 @@ tests/
     *   **Solution**: Use 4 backticks (````) in templates to safely enclose content with triple backticks
     *   **Example**: ````python\n{{ comment.code_example }}\n````
 
-*   **❌ Not escaping user-controlled variables in templates** (v2.0):
-    *   **Problem**: File paths, commit messages can contain HTML/markdown that breaks rendering
-    *   **Impact**: Broken markdown, potential XSS (mitigated by platform sanitization)
-    *   **Solution**: Apply `|e` filter to user-controlled variables: `{{ file_review.file_path | e }}`
-    *   **Note**: `autoescape=False` is intentional for markdown generation - manual escaping required
+*   **❌ Adding `|e` HTML escape filter to template variables** (v2.0):
+    *   **Problem**: The `|e` filter converts quotes to HTML entities (e.g., `'` → `&#39;`), breaking markdown readability
+    *   **Impact**: Reviews contain escaped characters like `&#39;`, `&quot;`, degrading user experience
+    *   **Solution**: Do NOT use `|e` filter; GitLab/GitHub sanitize HTML, terminal doesn't interpret it
+    *   **Note**: `autoescape=False` is intentional - platform-level sanitization provides sufficient security
 
 ---
 <!-- MANUAL SECTIONS - DO NOT MODIFY THIS LINE -->

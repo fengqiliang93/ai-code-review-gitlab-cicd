@@ -1,36 +1,46 @@
+{#
+  Template for GitLab/GitHub reviews (with collapsible sections).
+
+  SECURITY NOTE: Do NOT add `| e` (HTML escape) filter to variables.
+  - The `| e` filter converts quotes to HTML entities (e.g., ' → &#39;)
+  - This breaks markdown readability without providing security benefit
+  - GitLab/GitHub sanitize HTML before rendering markdown
+  - autoescape=False is set intentionally in templates.py
+  - See: src/ai_code_review/utils/templates.py for full security rationale
+#}
 ## AI Code Review
 
 {% if include_summary and review.summary %}
 ### 📋 MR Summary
-{{ review.summary | e }}
+{{ review.summary }}
 
 {% if review.key_changes %}
 - **Key Changes:**
 {% for change in review.key_changes %}
-  - {{ change | e }}
+  - {{ change }}
 {% endfor %}
 {% else %}
 - **Key Changes:** See detailed review below
 {% endif %}
-- **Impact:** {{ (review.modules_affected | join(", ")) | e if review.modules_affected else "Multiple components" }}
-- **Risk Level:** {{ review.risk_level | risk_emoji }} {{ review.risk_level | title }}{% if review.risk_justification %} - {{ review.risk_justification | e }}{% endif %}
+- **Impact:** {{ review.modules_affected | join(", ") if review.modules_affected else "Multiple components" }}
+- **Risk Level:** {{ review.risk_level | risk_emoji }} {{ review.risk_level | title }}{% if review.risk_justification %} - {{ review.risk_justification }}{% endif %}
 
 {% endif %}
 ### Detailed Code Review
 
-{{ review.general_feedback | e }}
+{{ review.general_feedback }}
 
 {% if review.file_reviews %}
 #### 📂 File Reviews
 {% for file_review in review.file_reviews %}
 
 <details>
-<summary><strong>📄 `{{ file_review.file_path | e }}`</strong> - {{ file_review.summary | e }}</summary>
+<summary><strong>📄 `{{ file_review.file_path }}`</strong> - {{ file_review.summary }}</summary>
 
 {% for comment in file_review.comments %}
-- **{{ comment.severity | title }}** [{{ comment.issue_type | title }}]: {{ comment.description | e }}
+- **{{ comment.severity | title }}** [{{ comment.issue_type | title }}]: {{ comment.description }}
 {% if comment.suggestion %}
-  - *Suggestion:* {{ comment.suggestion | e }}
+  - *Suggestion:* {{ comment.suggestion }}
 {% endif %}
 {% if comment.code_example %}
 
@@ -46,7 +56,7 @@
 {% if file_review.questions %}
 **Questions:**
 {% for question in file_review.questions %}
-- ❓ {{ question | e }}
+- ❓ {{ question }}
 {% endfor %}
 {% endif %}
 
@@ -56,16 +66,16 @@
 
 ### ✅ Summary
 
-- **Overall Assessment:** {{ review.overall_assessment | e }}
+- **Overall Assessment:** {{ review.overall_assessment }}
 {% if review.priority_issues %}
 - **Priority Issues:**
 {% for issue in review.priority_issues %}
-  - {{ issue | e }}
+  - {{ issue }}
 {% endfor %}
 {% endif %}
 {% if review.minor_suggestions %}
 - **Minor Suggestions:**
 {% for suggestion in review.minor_suggestions %}
-  - {{ suggestion | e }}
+  - {{ suggestion }}
 {% endfor %}
 {% endif %}
