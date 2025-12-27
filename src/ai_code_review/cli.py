@@ -113,17 +113,17 @@ def _validate_local_mode_options(params: dict[str, Any]) -> None:
     Args:
         params: CLI parameters from Click context
     """
-    # Validate incompatible options
-    if params.get("local") and params.get("post"):
-        click.echo(
-            "❌ Error: --local and --post are incompatible. "
-            "Local reviews cannot be posted. Use --output-file to save the review.",
-            err=True,
-        )
-        sys.exit(1)
+    if params.get("local") or params.get("platform_provider", "") == "local":
+        # Check for incompatible options
+        if params.get("post"):
+            click.echo(
+                "❌ Error: '--local' or '--platform-provider=local' and '--post' are incompatible. "
+                "Local reviews cannot be posted. Use --output-file to save the review.",
+                err=True,
+            )
+            sys.exit(1)
 
-    # Check for ignored options when using --local
-    if params.get("local"):
+        # Check for ignored options
         ignored_options = []
         if params.get("project_id") or params.get("project_id_option"):
             ignored_options.append("--project-id")

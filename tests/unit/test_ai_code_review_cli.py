@@ -834,12 +834,17 @@ class TestCLI:
                 # Verify from_cli_args was called with include_mr_summary disabled
                 mock_config_class.from_cli_args.assert_called_once()
 
-    def test_cli_local_mode_incompatible_with_post(self, runner: CliRunner) -> None:
-        """Test that --local and --post are incompatible."""
+    @pytest.mark.parametrize(
+        "cli_flag", ("--local", "--platform=local", "--platform-provider=local")
+    )
+    def test_cli_local_mode_incompatible_with_post(
+        self, cli_flag, runner: CliRunner
+    ) -> None:
+        """Test that --local or --platform=local and --post are incompatible."""
         result = runner.invoke(
             main,
             [
-                "--local",
+                cli_flag,
                 "--post",
                 "--dry-run",
                 "--provider",
@@ -852,7 +857,10 @@ class TestCLI:
         )
 
         assert result.exit_code == 1
-        assert "--local and --post are incompatible" in result.output
+        assert (
+            "'--local' or '--platform-provider=local' and '--post' are incompatible"
+            in result.output
+        )
 
     def test_cli_missing_project_id_github_ci(self, runner: CliRunner) -> None:
         """Test error handling for missing GitHub CI environment variables."""
