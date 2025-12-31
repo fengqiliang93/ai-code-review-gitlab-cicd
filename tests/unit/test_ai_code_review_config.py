@@ -223,7 +223,7 @@ class TestAdaptiveMaxChars:
             assert config.max_chars == 50_000
 
     def test_adaptive_max_chars_openai(self) -> None:
-        """Test that OpenAI gets 100K max_chars by default."""
+        """Test that OpenAI gets 300K max_chars by default (GPT-5.x with 1M context)."""
         with patch.dict(
             "os.environ",
             {
@@ -234,7 +234,7 @@ class TestAdaptiveMaxChars:
             config = Config(
                 ai_provider=AIProvider.OPENAI,
             )
-            assert config.max_chars == 100_000
+            assert config.max_chars == 300_000
 
     def test_explicit_max_chars_override(self) -> None:
         """Test that explicit max_chars overrides adaptive defaults."""

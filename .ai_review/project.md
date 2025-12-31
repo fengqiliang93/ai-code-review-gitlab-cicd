@@ -15,7 +15,7 @@
 - **Architecture Pattern:** Asynchronous, src-based layout
 
 ### Key Dependencies (for Context7 & API Understanding)
-- **langchain>=1.0.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, prompt management, and **structured output** (`with_structured_output()`) across multiple AI providers (Gemini, Anthropic, Ollama). Now using stable v1 API with langchain_core modules.
+- **langchain>=1.0.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, prompt management, and **structured output** (`with_structured_output()`) across multiple AI providers (Gemini, OpenAI, Anthropic, Ollama). Now using stable v1 API with langchain_core modules.
 - **jinja2>=3.1.0** - Template engine for rendering structured `CodeReview` Pydantic models to platform-specific markdown formats (GitLab/GitHub with collapsible sections, Local terminal-friendly).
 - **click>=8.1.0** - Command-Line Interface framework. Defines CLI structure with `@click.command()` and `@click.option()` decorators.
 - **httpx>=0.28.1** - Primary HTTP client library for both synchronous and asynchronous requests. Used for health checks, remote file fetching, SSL certificate downloads, and complete diff downloads.
@@ -50,6 +50,7 @@ src/ai_code_review/
 │   ├── base.py             # AI provider interface
 │   ├── anthropic.py        # Claude integration
 │   ├── gemini.py           # Gemini integration
+│   ├── openai.py           # OpenAI GPT-5.x integration
 │   └── ollama.py           # Ollama integration
 └── utils/
     ├── prompts.py          # LangChain prompt templates (structured output, CoT reasoning)
@@ -70,7 +71,7 @@ tests/
 **Key Components:**
 - **`ReviewEngine`:** The central orchestrator in `src/ai_code_review/core/review_engine.py`. It initializes platform clients (e.g., GitLab, GitHub) and AI providers based on the configuration, and manages the end-to-end process of fetching code, generating a review, and posting it.
 - **Pydantic Models:** Used extensively in `src/ai_code_review/models/config.py` and `src/context_generator/models.py`. `pydantic.BaseSettings` is used for application configuration, providing type validation and loading from environment variables. `pydantic.BaseModel` is used for data structures throughout the application.
-- **Provider Abstraction:** The system uses a factory pattern (`_create_platform_client`, `_create_ai_provider` in `ReviewEngine`) and interfaces (`PlatformClientInterface`, `BaseAIProvider`) to decouple the core logic from specific implementations of AI services (Ollama) and code platforms (GitLab, GitHub).
+- **Provider Abstraction:** The system uses a factory pattern (`_create_platform_client`, `_create_ai_provider` in `ReviewEngine`) and interfaces (`PlatformClientInterface`, `BaseAIProvider`) to decouple the core logic from specific implementations of AI services (Gemini, OpenAI, Anthropic, Ollama) and code platforms (GitLab, GitHub).
 **Entry Points:** The application is a command-line tool. The main entry point is defined in `src/ai_code_review/cli.py` using the `click` library. It parses arguments, loads the `Config` object, and instantiates and runs the `ReviewEngine`.
 
 ### Important Files for Review Context
@@ -339,7 +340,7 @@ tests/
 
 **Implementation**:
 - ✅ All imports from `langchain_core.*` (messages, prompts, output_parsers, language_models)
-- ✅ Provider-specific packages: `langchain_anthropic`, `langchain_google_genai`, `langchain_ollama`
+- ✅ Provider-specific packages: `langchain_anthropic`, `langchain_google_genai`, `langchain_openai`, `langchain_ollama`
 - ✅ LCEL (LangChain Expression Language) with pipe operator: `prompt | llm | parser`
 - ❌ No imports from simplified `langchain.*` namespace (v1 streamlined package)
 - ❌ No legacy chains (LLMChain, ConversationChain) - not needed for this project
@@ -448,7 +449,7 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Multiple AI providers**: Enables fallback when one service is unavailable
 - **Adaptive context windows**: Automatically adjusts based on diff size (see `get_adaptive_context_size()`)
 - **Blocking I/O at startup**: Acceptable for initialization operations (config loading, health checks)
-- **Model selection**: Gemini 3 Pro Preview (v2.0+) for main reviews, Gemini 3 Flash Preview for synthesis. Anthropic uses Claude Sonnet 4.5 / Haiku 4.5. Ollama uses qwen2.5-coder:14b (same for main and synthesis to avoid loading two models)
+- **Model selection**: Gemini 3 Pro Preview (v2.0+) for main reviews, Gemini 3 Flash Preview for synthesis. OpenAI uses gpt-5-mini (balanced quality/cost, 1M context) / gpt-5-nano (ultra-cheap synthesis). Anthropic uses Claude Sonnet 4.5 / Haiku 4.5. Ollama uses qwen2.5-coder:14b (same for main and synthesis to avoid loading two models)
 - **Temperature**: Default `0.0` (v2.0+) for deterministic reviews. Lower variability prioritized over exploration
 - **Gemini Thinking Budget**: Default `512` tokens (v2.0+) for Gemini 2.5+ internal reasoning. Balances latency and quality for CI/CD
 
@@ -461,7 +462,7 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Enhanced Pydantic Models**: `CodeReview`, `FileReview`, `ReviewComment` with detailed field descriptions for LLM guidance
 - **Template Packaging**: Uses `PackageLoader` for robust distribution (templates auto-included by hatchling from src/)
 - **Fallback Strategy**: Automatic fallback to `StrOutputParser` for Ollama/models without structured output support
-- **Model Updates**: Updated defaults to `gemini-3-pro-preview`, `gemini-3-flash-preview`, `claude-sonnet-4-5`, `claude-haiku-4-5`, `qwen2.5-coder:14b`
+- **Model Updates**: Updated defaults to `gemini-3-pro-preview`, `gemini-3-flash-preview`, `gpt-5-mini`, `gpt-5-nano`, `claude-sonnet-4-5`, `claude-haiku-4-5`, `qwen2.5-coder:14b`
 - **Temperature Optimization**: Changed default from `0.1` to `0.0` for deterministic reviews
 - **Gemini Thinking Budget**: Added `gemini_thinking_budget` parameter (default: 512 tokens) to control Gemini 2.5+ internal reasoning
 - **Improved Error Handling**: Robust handling of unexpected LLM response types (`dict`, `None`, `str`) with detailed logging
@@ -520,11 +521,11 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **GitLab Integration**: Supports both GitLab.com and self-hosted instances via custom base URLs
 - **GitHub Integration**: Full PR support with API v3 integration
 - **Local Git Mode**: Direct diff analysis without platform APIs (requires Git in container)
-- **AI Provider APIs**: Each provider (Anthropic, Gemini, Ollama) has different auth and rate limiting patterns
+- **AI Provider APIs**: Each provider (Gemini, OpenAI, Anthropic, Ollama) has different auth and rate limiting patterns
 - **Token Management**: Cost optimization through adaptive context windows - longer contexts acceptable for better review quality
 - **Review Formats**: Output is markdown rendered from structured `CodeReview` Pydantic models via Jinja2 templates (v2.0+)
 - **Structured Output**: Main reviews use `with_structured_output(CodeReview)` for type-safe LLM responses (v2.0+)
-- **Comment Synthesis**: Uses fast models (Gemini 3 Flash Preview, Claude Haiku 4.5) to reduce token costs while maintaining context awareness
+- **Comment Synthesis**: Uses fast models (Gemini 3 Flash Preview, OpenAI gpt-5-nano, Claude Haiku 4.5) to reduce token costs while maintaining context awareness
 - **Template System**: Platform-specific templates (`remote_review.md.j2` for GitLab/GitHub, `local_review.md.j2` for terminal)
 
 ## Special Cases & Edge Handling

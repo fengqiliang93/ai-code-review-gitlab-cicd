@@ -81,7 +81,7 @@ PROVIDER_DEFAULT_MAX_CHARS = {
     AIProvider.GEMINI: 350_000,  # 350K - Gemini 2.5+ (optimized for quality/performance)
     AIProvider.ANTHROPIC: 150_000,  # 150K - Claude 3.5 (200K tokens input)
     AIProvider.OLLAMA: 50_000,  # 50K - Local models (24K tokens max)
-    AIProvider.OPENAI: 100_000,  # 100K - GPT-4 (128K tokens input)
+    AIProvider.OPENAI: 300_000,  # 300K - GPT-5.x (1M tokens input)
 }
 """Provider-specific max_chars defaults based on model context windows.
 
@@ -91,7 +91,7 @@ actual context window capabilities:
 - Gemini:    200,000 chars (~80K tokens) - 2M token context window
 - Anthropic: 150,000 chars (~60K tokens) - 200K token context window
 - Ollama:     50,000 chars (~20K tokens) - 24K token max context
-- OpenAI:    100,000 chars (~40K tokens) - 128K token context window
+- OpenAI:    300,000 chars (~120K tokens) - 1M token context window
 
 These limits are automatically applied by Config.set_adaptive_max_chars()
 when max_chars is not explicitly configured in the config file or CLI.
@@ -206,7 +206,7 @@ _DEFAULT_MODELS = {
     AIProvider.OLLAMA: "qwen2.5-coder:14b",
     AIProvider.GEMINI: "gemini-3-pro-preview",
     AIProvider.ANTHROPIC: "claude-sonnet-4-5",
-    AIProvider.OPENAI: "gpt-5-mini",  # Default for future OpenAI implementation
+    AIProvider.OPENAI: "gpt-5-mini",  # 1M context, good quality/cost balance
 }
 
 
@@ -215,7 +215,7 @@ _DEFAULT_SYNTHESIS_MODELS = {
     AIProvider.OLLAMA: "qwen2.5-coder:14b",  # Use same model to avoid loading two models in memory
     AIProvider.GEMINI: "gemini-3-flash-preview",
     AIProvider.ANTHROPIC: "claude-haiku-4-5",
-    AIProvider.OPENAI: "gpt-4o-mini",
+    AIProvider.OPENAI: "gpt-5-nano",  # Ultra-cheap for synthesis
 }
 
 
@@ -638,6 +638,75 @@ class Config(BaseSettings):
                     f"Valid models include: {', '.join(sorted(valid_gemini_models))}. "
                     f"For current recommendation, try '{suggested_model}'. "
                     f"Or change ai_provider to match your model choice."
+                )
+        elif provider == AIProvider.OPENAI:
+            # OpenAI should use valid GPT models
+            # Valid models based on https://platform.openai.com/docs/models
+            # NOTE: GPT-5.x Codex models use /v1/responses API ONLY (not compatible
+            # with LangChain ChatOpenAI). Regular GPT-5.x models work fine.
+            valid_openai_models = {
+                # GPT-5.x family (1M context, compatible with chat/completions API)
+                "gpt-5-nano",
+                "gpt-5-mini",
+                "gpt-5",
+                "gpt-5.1",
+                "gpt-5.1-pro",
+                "gpt-5.2",
+                "gpt-5.2-pro",
+                # GPT-4.x family
+                "gpt-4.1",
+                "gpt-4.1-mini",
+                "gpt-4.1-nano",
+                "gpt-4o",
+                "gpt-4o-mini",
+                # O-series (reasoning models)
+                "o1",
+                "o1-mini",
+                "o1-preview",
+                "o3-mini",
+                "o4-mini",
+                # Legacy
+                "gpt-4-turbo",
+                "gpt-4",
+            }
+
+            # Models that use /v1/responses API ONLY (NOT compatible with LangChain)
+            # See: https://platform.openai.com/docs/models/gpt-5.1-codex
+            responses_api_only_models = {
+                "gpt-5.1-codex",
+                "gpt-5.1-codex-mini",
+            }
+
+            # Check if model uses the incompatible /v1/responses API
+            uses_responses_api = model in responses_api_only_models or any(
+                model.startswith(resp_model + "-")
+                for resp_model in responses_api_only_models
+            )
+
+            if uses_responses_api:
+                raise ValueError(
+                    f"AI model '{model}' uses OpenAI's /v1/responses API which is "
+                    f"not compatible with LangChain's ChatOpenAI. "
+                    f"Please use a compatible model: gpt-5-mini (recommended), "
+                    f"gpt-5-nano (fast/cheap), or gpt-4o."
+                )
+
+            # Allow versioned models (e.g., gpt-4o-2024-11-20) and preview variants
+            is_valid_model = (
+                model in valid_openai_models
+                or any(
+                    model.startswith(valid_model + "-")
+                    for valid_model in valid_openai_models
+                )
+                or "preview" in model
+            )
+
+            if not is_valid_model:
+                suggested_model = _DEFAULT_MODELS[AIProvider.OPENAI]
+                raise ValueError(
+                    f"AI model '{model}' may not be a valid OpenAI model. "
+                    f"Recommended: gpt-5-mini (quality), gpt-5-nano (cheap). "
+                    f"Or try '{suggested_model}'."
                 )
 
         return model

@@ -90,16 +90,16 @@ class TestReviewEngine:
         assert isinstance(engine.platform_client, object)
         assert engine.ai_provider.provider_name == "ollama"
 
-    def test_unsupported_ai_provider(self) -> None:
-        """Test error handling for unsupported AI provider."""
+    def test_openai_provider_initialization(self) -> None:
+        """Test that OpenAI provider is properly initialized."""
         config = Config(
             gitlab_token="test_token",
-            ai_provider=AIProvider.OPENAI,  # Not yet implemented
-            ai_api_key="test_openai_key",  # Need API key for cloud provider validation
+            ai_provider=AIProvider.OPENAI,
+            ai_api_key="test_openai_key",
         )
 
-        with pytest.raises(AIProviderError, match="not yet implemented"):
-            ReviewEngine(config)
+        engine = ReviewEngine(config)
+        assert engine.ai_provider.provider_name == "openai"
 
     @pytest.mark.asyncio
     async def test_generate_review_dry_run(

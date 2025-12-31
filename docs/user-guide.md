@@ -66,6 +66,10 @@ ai-code-review --local
 export AI_API_KEY=your_gemini_api_key
 ai-code-review --local --ai-provider gemini
 
+# OpenAI (GPT-5.x models, optimized for code)
+export AI_API_KEY=your_openai_api_key
+ai-code-review --local --ai-provider openai
+
 # Anthropic Claude
 export AI_API_KEY=your_anthropic_api_key
 ai-code-review --local --ai-provider anthropic
@@ -538,6 +542,8 @@ GITLAB_TOKEN=glpat_xxxxxxxxxxxxxxxxxxxx
 # AI Provider (set as Protected + Masked in project variables)
 GEMINI_API_KEY=your_google_gemini_api_key_here   # For Gemini
 # OR
+OPENAI_API_KEY=your_openai_api_key_here          # For OpenAI
+# OR
 ANTHROPIC_API_KEY=your_anthropic_api_key_here    # For Anthropic
 ```
 
@@ -553,6 +559,8 @@ Set these in **Settings → Secrets and Variables → Actions**:
 
 # AI Provider (set as Repository Secret)
 GEMINI_API_KEY=your_google_gemini_api_key_here   # For Gemini
+# OR
+OPENAI_API_KEY=your_openai_api_key_here          # For OpenAI
 # OR
 ANTHROPIC_API_KEY=your_anthropic_api_key_here    # For Anthropic
 ```
@@ -571,8 +579,8 @@ ANTHROPIC_API_KEY=your_anthropic_api_key_here    # For Anthropic
 
 ```bash
 # AI Configuration
-AI_PROVIDER=gemini              # gemini, anthropic (cloud providers only for CI/CD - no local models)
-AI_MODEL=gemini-3-pro-preview   # Model name (gemini-3-pro-preview, claude-sonnet-4-5)
+AI_PROVIDER=gemini              # gemini, openai, anthropic (cloud providers only for CI/CD - no local models)
+AI_MODEL=gemini-3-pro-preview   # Model name (gemini-3-pro-preview, gpt-5-mini, claude-sonnet-4-5)
 TEMPERATURE=0.1                 # Response randomness (0.1 default)
 MAX_TOKENS=8000                 # Max response tokens (8000 default)
 
@@ -1296,7 +1304,7 @@ enable_review_synthesis: true    # Use fast model for synthesis
 # Override default synthesis model (auto-selected per provider)
 synthesis_model: gemini-3-flash-preview   # For Gemini
 # synthesis_model: claude-haiku-4-5  # For Anthropic
-# synthesis_model: gpt-4o-mini              # For OpenAI
+# synthesis_model: gpt-5-nano              # For OpenAI
 
 # Control synthesis output length
 synthesis_max_tokens: 2000  # Default: 2000
@@ -1337,8 +1345,8 @@ The tool automatically selects fast/cheap models for synthesis based on your AI 
 | Provider   | Main Model (Example)        | Synthesis Model (Default)    | Cost Ratio |
 |------------|----------------------------|------------------------------|------------|
 | Gemini     | gemini-3-pro-preview       | gemini-3-flash-preview      | ~1/10      |
+| OpenAI     | gpt-5-mini                 | gpt-5-nano                  | ~1/4       |
 | Anthropic  | claude-sonnet-4-5          | claude-haiku-4-5            | ~1/5       |
-| OpenAI     | gpt-4                      | gpt-4o-mini                 | ~1/15      |
 | Ollama     | qwen2.5-coder:14b          | qwen2.5-coder:14b (same)    | N/A        |
 
 #### When It Activates

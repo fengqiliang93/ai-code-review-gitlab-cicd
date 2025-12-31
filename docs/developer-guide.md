@@ -1024,6 +1024,7 @@ def get_adaptive_context_size(
 | **Ollama**   | 16K | 24K | 24K | Conservative (local compute) |
 | **Anthropic** | 64K | 150K | 200K | Generous (cloud, high quality) |
 | **Gemini**   | 64K | 256K | 512K | Very generous (massive context) |
+| **OpenAI**   | 64K | 256K | 400K | Very generous (GPT-5.x 1M context) |
 
 #### Key Benefits
 

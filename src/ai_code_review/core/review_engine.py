@@ -104,8 +104,11 @@ class ReviewEngine:
             from ai_code_review.providers.anthropic import AnthropicProvider
 
             return AnthropicProvider(config_to_use)
+        elif config_to_use.ai_provider == AIProvider.OPENAI:
+            from ai_code_review.providers.openai import OpenAIProvider
 
-        # TODO: Implement other providers (OpenAI) in future iterations
+            return OpenAIProvider(config_to_use)
+
         raise AIProviderError(
             f"AI provider '{config_to_use.ai_provider}' not yet implemented",
             config_to_use.ai_provider.value,
