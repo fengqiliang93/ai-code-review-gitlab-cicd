@@ -100,6 +100,24 @@ class TestForgejoClient:
         username = await client.get_authenticated_username()
         assert username == "ai-code-review-bot-dry-run"
 
+    @pytest.mark.asyncio
+    async def test_get_username_403_fallback(self, test_config: Config) -> None:
+        """Test fallback to forgejo-actions when getting 403 (Forgejo Actions token)."""
+        from pyforgejo.core import ApiError
+
+        client = ForgejoClient(test_config)
+        # Mock Forgejo API 403 error (typical for Forgejo Actions tokens)
+        mock_error = ApiError(status_code=403, body="Forbidden")
+        with patch.object(
+            client, "_forgejo_client", AsyncMock()
+        ) as mock_forgejo_client:
+            mock_forgejo_client.user.get_current.side_effect = mock_error
+
+            username = await client.get_authenticated_username()
+
+            assert username == "forgejo-actions"
+            assert client._authenticated_username == "forgejo-actions"
+
     def test_format_project_url(self, test_config: Config) -> None:
         """Test format project URL."""
         client = ForgejoClient(test_config)

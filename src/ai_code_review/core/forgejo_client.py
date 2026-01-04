@@ -47,21 +47,38 @@ class ForgejoClient(BasePlatformClient):
         """Forgejo-specific: get authenticated username.
 
         Returns:
-            Forgejo username (login) of the authenticated user
+            Forgejo username (login) of the authenticated user.
+            Falls back to 'forgejo-actions' for Forgejo Actions tokens
+            that cannot access the user endpoint.
 
         Raises:
-            ForgejoAPIError: If getting user fails
+            ForgejoAPIError: If getting user fails for reasons other than
+                permissions (non-403 errors)
         """
         try:
             user: User = await self.forgejo_client.user.get_current()
             if user.login_name:
                 # just to make type checks happy
+                logger.info("Authenticated as Forgejo user", username=user.login_name)
                 return user.login_name or ""
             else:
                 raise ForgejoAPIError(
                     "Failed to get authenticated user: API value was empty"
                 )
         except ApiError as e:
+            # Forgejo Actions tokens (workflow tokens) may not have access to user endpoint
+            # This is a known limitation - they return 403 "Forbidden"
+            # Fall back to the well-known bot username for Forgejo Actions
+            if e.status_code == 403:
+                fallback_username = "forgejo-actions"
+                logger.warning(
+                    "Cannot get authenticated user (likely Forgejo Actions token), "
+                    "using fallback",
+                    fallback=fallback_username,
+                    error=str(e),
+                )
+                return fallback_username
+
             raise ForgejoAPIError(f"Failed to get authenticated user: {e}") from e
 
     async def _get_pull_request_data_impl(

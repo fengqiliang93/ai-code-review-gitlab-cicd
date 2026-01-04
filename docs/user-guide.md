@@ -257,6 +257,7 @@ jobs:
 
 **For Forgejo:**
 - There is no need to create a token manually - Forgejo Actions takes care of it
+- The tool automatically handles Forgejo Actions tokens gracefully, identifying itself as `forgejo-actions` for review context processing
 
 1. **Configure CI/CD Variables:**
 
