@@ -142,6 +142,18 @@ tests/
   - Check that `ClientSession` objects are managed in async context managers
   - Ensure platform-specific API calls follow provider patterns (GitLab uses `python-gitlab`, GitHub uses `PyGithub`)
 
+- **[Platform Client Template Method Pattern]** - All platform clients use Template Method pattern for separation of concerns:
+  - **Public methods** (in `BasePlatformClient`): Handle dry-run, caching, and call `_impl` methods
+  - **Implementation methods** (in subclasses): Named with `_impl` suffix, only return values, no state management
+  - **Key operations**: `get_authenticated_username()`, `get_pull_request_data()`, `post_review()`
+  - **Caching example**: Base class line 220 sets `self._authenticated_username = await self._get_authenticated_username_impl()`
+  - **Review guidance**:
+    - ❌ Don't suggest adding caching in `_impl` methods - base class handles it
+    - ❌ Don't suggest logging is "spammy" - methods are cached, only called once per instance
+    - ✅ Verify `_impl` methods only interact with platform APIs and return values
+    - ✅ Test assertions on cached attributes (like `_authenticated_username`) are correct
+  - **Pattern consistency**: All platform operations follow this pattern - changes to one should consider impact on others
+
 - **[Provider Abstraction and Factory Pattern]** - The `ReviewEngine` uses factory methods for dependency injection:
   - Verify new providers implement `PlatformClientInterface` or `BaseAIProvider`
   - Check factory logic in `_create_platform_client()` and `_create_ai_provider()`
@@ -240,6 +252,15 @@ tests/
   - **Why it's safe to omit**: GitLab/GitHub sanitize HTML before rendering; terminal output doesn't interpret HTML
   - **Correct solution**: No escaping needed; `autoescape=False` is set intentionally in `templates.py`
   - **Documentation**: See security note in `src/ai_code_review/utils/templates.py` and comment block in `.j2` templates
+
+- **❌ Suggesting caching, dry-run logic, or state management in platform client `_impl` methods**:
+  - **Why it's wrong**: The Template Method pattern puts all cross-cutting concerns (caching, dry-run, state) in `BasePlatformClient`
+  - **What happens if added**: Duplicate logic, broken pattern, inconsistent behavior across platforms
+  - **Pattern**: Public methods (e.g., `get_authenticated_username()`) handle caching/dry-run and call `_impl` methods
+  - **Correct solution**: `_impl` methods should only interact with platform APIs and return values
+  - **Example**: `_authenticated_username` is cached by base class (line 220: `self._authenticated_username = await self._get_authenticated_username_impl()`), not by the implementation
+  - **Logging concerns**: INFO logs in `_impl` methods are not "spammy" - base class caching ensures they only execute once per instance
+  - **Test assertions**: Checking `client._authenticated_username` in tests is correct - base class sets this attribute
 
 ## Common Pitfalls & Anti-Patterns
 
