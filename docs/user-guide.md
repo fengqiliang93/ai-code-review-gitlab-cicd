@@ -565,7 +565,11 @@ OPENAI_API_KEY=your_openai_api_key_here          # For OpenAI
 ANTHROPIC_API_KEY=your_anthropic_api_key_here    # For Anthropic
 ```
 
-**Important:** `GITHUB_TOKEN` is automatically provided by GitHub Actions, but requires explicit `permissions` in the workflow (see example above). If the automatic token doesn't work in your organization:
+**Important:** `GITHUB_TOKEN` is automatically provided by GitHub Actions and works out of the box, but requires explicit `permissions` in the workflow (see example above).
+
+> **Note:** The tool automatically handles GitHub Actions tokens gracefully. When using the automatic `GITHUB_TOKEN`, the bot will identify itself as `github-actions[bot]` for review context processing.
+
+If the automatic token doesn't work in your organization:
 
 1. **Check repository settings**: Go to Settings → Actions → General → Workflow permissions
 2. **Option A**: Enable "Read and write permissions" for `GITHUB_TOKEN`

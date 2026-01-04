@@ -479,6 +479,26 @@ class TestGitHubClientAuthentication:
         with pytest.raises(GitHubAPIError, match="Failed to get authenticated user"):
             await client.get_authenticated_username()
 
+    @pytest.mark.asyncio
+    async def test_get_authenticated_username_403_fallback(
+        self, test_config: Config
+    ) -> None:
+        """Test fallback to github-actions[bot] when getting 403 (GitHub Actions token)."""
+        test_config.dry_run = False
+        client = GitHubClient(test_config)
+
+        # Mock GitHub API 403 error (typical for GitHub Actions tokens)
+        client.github_client.get_user = MagicMock(
+            side_effect=GithubException(
+                403, "Resource not accessible by integration", None
+            )
+        )
+
+        username = await client.get_authenticated_username()
+
+        assert username == "github-actions[bot]"
+        assert client._authenticated_username == "github-actions[bot]"
+
 
 class TestGitHubClientHTTPDiffFetching:
     """Test HTTP .diff URL fetching functionality."""

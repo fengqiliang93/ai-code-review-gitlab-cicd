@@ -47,10 +47,13 @@ class GitHubClient(BasePlatformClient):
         """GitHub-specific implementation to get authenticated username.
 
         Returns:
-            GitHub username (login) of the authenticated user
+            GitHub username (login) of the authenticated user.
+            Falls back to 'github-actions[bot]' for GitHub Actions tokens
+            that cannot access the /user endpoint.
 
         Raises:
-            GitHubAPIError: If getting user fails
+            GitHubAPIError: If getting user fails for reasons other than
+                permissions (non-403 errors)
         """
         try:
             # Get authenticated user using thread pool for blocking call
@@ -59,6 +62,19 @@ class GitHubClient(BasePlatformClient):
             return user.login
 
         except GithubException as e:
+            # GitHub Actions tokens (installation tokens) cannot access /user endpoint
+            # This is a known limitation - they return 403 "Resource not accessible"
+            # Fall back to the well-known bot username for GitHub Actions
+            if e.status == 403:
+                fallback_username = "github-actions[bot]"
+                logger.warning(
+                    "Cannot get authenticated user (likely GitHub Actions token), "
+                    "using fallback",
+                    fallback=fallback_username,
+                    error=str(e),
+                )
+                return fallback_username
+
             raise GitHubAPIError(f"Failed to get authenticated user: {e}") from e
 
     async def _get_pull_request_data_impl(
