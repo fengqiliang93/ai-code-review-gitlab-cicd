@@ -128,6 +128,7 @@ tests/
   - Ensure all code uses getter methods (`get_ai_model()`) not direct field access
   - Check that field validators don't reference other fields that haven't been initialized yet
   - Test with `Config(ai_provider=X)` to ensure defaults resolve correctly
+  - **IMPORTANT**: `ai_model` and `synthesis_model` use `@field_validator(mode="before")` with `validate_default=True` to automatically resolve `None`/empty values to provider-specific defaults. This means `config.ai_model` is NEVER `None` after initialization - direct field access is safe and correct. DO NOT suggest using a getter method like `get_ai_model()` (which doesn't exist) - this is a common false positive from AI reviews.
 
 - **[HTTP Client Consistency]** - The project standardizes on `httpx` for HTTP operations:
   - `httpx` is used for both sync and async HTTP requests throughout the codebase
@@ -261,6 +262,14 @@ tests/
   - **Example**: `_authenticated_username` is cached by base class (line 220: `self._authenticated_username = await self._get_authenticated_username_impl()`), not by the implementation
   - **Logging concerns**: INFO logs in `_impl` methods are not "spammy" - base class caching ensures they only execute once per instance
   - **Test assertions**: Checking `client._authenticated_username` in tests is correct - base class sets this attribute
+
+- **❌ Suggesting to use `config.get_ai_model()` or similar getter methods for `ai_model`**:
+  - **Why it's wrong**: The method `get_ai_model()` does NOT exist - `ai_model` uses `@field_validator(mode="before")` with `validate_default=True` to automatically resolve None/empty values
+  - **What happens**: The validator runs during initialization and converts `None` to the provider's default model (e.g., `gemini-3-pro-preview` for Gemini)
+  - **Result**: `config.ai_model` is NEVER `None` after Config initialization - direct field access is safe and correct
+  - **Pattern applies to**: Both `ai_model` and `synthesis_model` fields
+  - **Implementation**: See `models/config.py` lines 555-578 (`set_ai_model` validator) and line 285-290 (field definition with `validate_default=True`)
+  - **Common false positive**: AI reviews often suggest using non-existent getter methods when they see `config.ai_model` - this is incorrect
 
 ## Common Pitfalls & Anti-Patterns
 

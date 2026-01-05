@@ -131,12 +131,16 @@ class ReviewResult(BaseModel):
         self,
         template_type: Literal["gitlab", "github", "local"] = "gitlab",
         include_summary: bool = True,
+        ai_model: str | None = None,
+        dry_run: bool = False,
     ) -> str:
         """Convert review result to markdown using Jinja2 templates.
 
         Args:
             template_type: Target platform for formatting
             include_summary: Whether to include MR/PR summary section
+            ai_model: AI model name for footer metadata
+            dry_run: Whether this is a dry-run review
 
         Returns:
             Formatted markdown string
@@ -157,4 +161,6 @@ class ReviewResult(BaseModel):
 
         from ai_code_review.utils.templates import render_review
 
-        return render_review(self.review, template_type, include_summary)
+        return render_review(
+            self.review, template_type, include_summary, ai_model, dry_run
+        )

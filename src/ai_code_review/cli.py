@@ -719,7 +719,10 @@ async def _run_review(
         template_type = get_template_type_for_platform(config.platform_provider)
 
         review_output = result.to_markdown(
-            template_type=template_type, include_summary=config.include_mr_summary
+            template_type=template_type,
+            include_summary=config.include_mr_summary,
+            ai_model=config.ai_model,
+            dry_run=config.dry_run,
         )
 
         if output_file:

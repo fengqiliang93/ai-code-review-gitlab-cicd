@@ -525,27 +525,61 @@ AI generated review feedback for test purposes. The code changes appear well-str
             assert result == mock_note_info
             assert "DRY RUN" in result.author
 
-    def test_create_review_footer_normal_mode(self, test_config: Config) -> None:
-        """Test review footer creation in normal mode."""
-        engine = ReviewEngine(test_config)
+    def test_review_footer_in_markdown_normal_mode(self, test_config: Config) -> None:
+        """Test review footer is included in markdown output (normal mode)."""
+        from ai_code_review.models.review import CodeReview, ReviewResult
 
-        footer = engine._create_review_footer()
+        review = CodeReview(
+            general_feedback="Test feedback",
+            overall_assessment="Looks good",
+            file_reviews=[],
+            priority_issues=[],
+            minor_suggestions=[],
+        )
+        result = ReviewResult(review=review)
 
-        assert "🤖 **AI Code Review**" in footer
-        assert f"**AI Provider:** {test_config.ai_provider.value}" in footer
-        assert f"**Model:** {test_config.ai_model}" in footer
-        assert "DRY RUN" not in footer
+        markdown = result.to_markdown(
+            template_type="gitlab",
+            include_summary=False,
+            ai_model=test_config.ai_model,
+            dry_run=False,
+        )
 
-    def test_create_review_footer_dry_run_mode(self, dry_run_config: Config) -> None:
-        """Test review footer creation in dry run mode."""
-        engine = ReviewEngine(dry_run_config)
+        assert "🤖 **AI Code Review**" in markdown
+        assert "Generated with [ai-code-review]" in markdown
+        assert f"**Model:** `{test_config.ai_model}`" in markdown
+        assert "AI-generated suggestions may be incorrect" in markdown
+        assert "Not a replacement for human review" in markdown
+        assert "DRY RUN" not in markdown
 
-        footer = engine._create_review_footer()
+    def test_review_footer_in_markdown_dry_run_mode(
+        self, dry_run_config: Config
+    ) -> None:
+        """Test review footer is included in markdown output (dry-run mode)."""
+        from ai_code_review.models.review import CodeReview, ReviewResult
 
-        assert "🤖 **AI Code Review**" in footer
-        assert f"**AI Provider:** {dry_run_config.ai_provider.value}" in footer
-        assert f"**Model:** {dry_run_config.ai_model}" in footer
-        assert "**Mode:** DRY RUN" in footer
+        review = CodeReview(
+            general_feedback="Test feedback",
+            overall_assessment="Looks good",
+            file_reviews=[],
+            priority_issues=[],
+            minor_suggestions=[],
+        )
+        result = ReviewResult(review=review)
+
+        markdown = result.to_markdown(
+            template_type="gitlab",
+            include_summary=False,
+            ai_model=dry_run_config.ai_model,
+            dry_run=True,
+        )
+
+        assert "🤖 **AI Code Review**" in markdown
+        assert "Generated with [ai-code-review]" in markdown
+        assert f"**Model:** `{dry_run_config.ai_model}`" in markdown
+        assert "AI-generated suggestions may be incorrect" in markdown
+        assert "Not a replacement for human review" in markdown
+        assert "**Mode:** DRY RUN" in markdown
 
     def test_load_project_context_file_exists(
         self, test_config: Config, chdir_tmp

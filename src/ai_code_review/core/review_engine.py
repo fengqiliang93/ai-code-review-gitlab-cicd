@@ -1039,17 +1039,17 @@ class ReviewEngine:
         template_type = get_template_type_for_platform(self.config.platform_provider)
 
         # Format review content as markdown using appropriate template
+        # Footer with metadata is included in template
         review_content = review_result.to_markdown(
-            template_type=template_type, include_summary=self.config.include_mr_summary
+            template_type=template_type,
+            include_summary=self.config.include_mr_summary,
+            ai_model=self.config.ai_model,
+            dry_run=self.config.dry_run,
         )
-
-        # Add footer with metadata
-        footer = self._create_review_footer()
-        full_content = f"{review_content}\n\n{footer}"
 
         # Post to platform (handles dry-run internally)
         response = await self.platform_client.post_review(
-            project_id, pr_number, full_content
+            project_id, pr_number, review_content
         )
 
         logger.info(
@@ -1061,20 +1061,6 @@ class ReviewEngine:
         )
 
         return response
-
-    def _create_review_footer(self) -> str:
-        """Create footer with review metadata."""
-        platform_name = self.platform_client.get_platform_name().title()
-        footer_parts = [
-            "---",
-            "🤖 **AI Code Review** | Generated with [ai-code-review](https://gitlab.com/redhat/edge/ci-cd/ai-code-review)",
-            f"**Platform:** {platform_name} | **AI Provider:** {self.config.ai_provider.value} | **Model:** {self.config.ai_model}",
-        ]
-
-        if self.config.dry_run:
-            footer_parts.append("**Mode:** DRY RUN - No actual changes were analyzed")
-
-        return "\n".join(footer_parts)
 
     # Legacy method for backward compatibility
     async def post_review_to_gitlab(

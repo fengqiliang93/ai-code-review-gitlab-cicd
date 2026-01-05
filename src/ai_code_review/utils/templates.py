@@ -86,6 +86,8 @@ def render_review(
     review: CodeReview,
     template_type: Literal["gitlab", "github", "local"] = "gitlab",
     include_summary: bool = True,
+    ai_model: str | None = None,
+    dry_run: bool = False,
 ) -> str:
     """Render a CodeReview to markdown using the appropriate template.
 
@@ -93,10 +95,14 @@ def render_review(
         review: The structured code review to render
         template_type: Target platform (gitlab, github, local)
         include_summary: Whether to include the MR/PR summary section
+        ai_model: AI model name for footer metadata
+        dry_run: Whether this is a dry-run review
 
     Returns:
         Formatted markdown string
     """
+    from ai_code_review.utils.constants import PROJECT_URL
+
     env = _get_or_create_environment()
 
     # Select template based on type
@@ -112,4 +118,7 @@ def render_review(
         review=review,
         include_summary=include_summary,
         platform=template_type,
+        ai_model=ai_model or "unknown",
+        dry_run=dry_run,
+        project_url=PROJECT_URL,
     )

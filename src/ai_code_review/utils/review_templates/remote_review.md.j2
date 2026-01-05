@@ -79,3 +79,11 @@
   - {{ suggestion }}
 {% endfor %}
 {% endif %}
+
+---
+🤖 **AI Code Review** | Generated with [ai-code-review]({{ project_url }}) | **Model:** `{{ ai_model }}`
+
+⚠️ *AI-generated suggestions may be incorrect. Verify before applying. Not a replacement for human review.*
+{% if dry_run %}
+**Mode:** DRY RUN - No actual changes were analyzed
+{% endif %}

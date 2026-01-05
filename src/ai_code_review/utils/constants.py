@@ -2,6 +2,24 @@
 
 from __future__ import annotations
 
+from importlib.metadata import PackageNotFoundError, metadata
+
+# Project metadata
+try:
+    _pkg_metadata = metadata("ai-code-review-cli")
+    PROJECT_URL = _pkg_metadata.get(
+        "Home-page", "https://gitlab.com/redhat/edge/ci-cd/ai-code-review"
+    )
+except PackageNotFoundError:
+    # Fallback for development/testing environments where package isn't installed
+    PROJECT_URL = "https://gitlab.com/redhat/edge/ci-cd/ai-code-review"
+"""Project homepage URL from package metadata.
+
+Loaded from package metadata (pyproject.toml) to maintain single source of truth.
+Falls back to hardcoded URL in development environments where package metadata
+is not available (e.g., editable installs, testing).
+"""
+
 # Security constants
 SENSITIVE_FIELDS = frozenset(
     {"gitlab_token", "github_token", "forgejo_token", "ai_api_key"}

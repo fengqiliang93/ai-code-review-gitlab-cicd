@@ -62,3 +62,11 @@
 - {{ suggestion }}
 {% endfor %}
 {% endif %}
+
+---
+🤖 **AI Code Review** | Model: {{ ai_model }}
+
+⚠️ AI-generated suggestions may be incorrect. Verify before applying.
+{% if dry_run %}
+**Mode:** DRY RUN - No actual changes were analyzed
+{% endif %}
