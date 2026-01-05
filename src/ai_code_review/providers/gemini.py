@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_google_genai import ChatGoogleGenerativeAI
 
 from ai_code_review.models.config import Config
 from ai_code_review.providers.base import BaseAIProvider
@@ -21,15 +20,18 @@ class GeminiProvider(BaseAIProvider):
         super().__init__(config)
 
     def _create_client(self) -> BaseChatModel:
-        """Create ChatGoogleGenerativeAI client instance."""
+        """Create Gemini client instance (Direct API only)."""
         try:
             # Import logger here to avoid circular imports
             import structlog
 
             logger = structlog.get_logger()
 
+            # Use direct Gemini API
+            from langchain_google_genai import ChatGoogleGenerativeAI
+
             logger.info(
-                "Creating Gemini client",
+                "Creating direct API Gemini client",
                 model=self.model_name,
                 max_tokens=self.config.max_tokens,
                 temperature=self.config.temperature,
@@ -59,7 +61,7 @@ class GeminiProvider(BaseAIProvider):
             return ChatGoogleGenerativeAI(**client_kwargs)
         except Exception as e:
             raise AIProviderError(
-                f"Failed to create Gemini client: {e}", "gemini"
+                f"Failed to create Gemini Direct API client: {e}", "gemini"
             ) from e
 
     def is_available(self) -> bool:
@@ -67,8 +69,7 @@ class GeminiProvider(BaseAIProvider):
         if self.config.dry_run:
             return True
 
-        # For cloud providers, we assume availability if we have an API key
-        # Real availability check would require an actual API call
+        # For direct API, check if we have an API key
         return bool(self.config.ai_api_key)
 
     def get_adaptive_context_size(
@@ -128,8 +129,8 @@ class GeminiProvider(BaseAIProvider):
                     "provider": "gemini",
                 }
 
+            # Basic validation - check required authentication for direct API
             # API key validation is already done by Pydantic validators in Config
-            # If we reached here, the API key is present and non-empty
             # We don't make actual API calls here to avoid:
             # 1. Unnecessary API usage/costs
             # 2. gRPC initialization that causes fork warnings
@@ -139,7 +140,7 @@ class GeminiProvider(BaseAIProvider):
                 "api_key_configured": True,
                 "model": self.model_name,
                 "provider": "gemini",
-                "note": "API key validated. Connectivity will be verified on first use.",
+                "note": "Health check is lightweight - API connectivity verified on first API call",
             }
 
         except Exception as e:

@@ -62,11 +62,13 @@ class AIProvider(str, Enum):
 
     OLLAMA = "ollama"
     GEMINI = "gemini"
+    GEMINI_VERTEX = "gemini-vertex"
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
+    ANTHROPIC_VERTEX = "anthropic-vertex"
 
 
-# Cloud AI providers that require API keys
+# Cloud AI providers that require API keys (excludes Vertex AI providers which use GCP auth)
 CLOUD_PROVIDERS = {
     AIProvider.GEMINI,
     AIProvider.OPENAI,
@@ -207,6 +209,8 @@ _DEFAULT_MODELS = {
     AIProvider.GEMINI: "gemini-3-pro-preview",
     AIProvider.ANTHROPIC: "claude-sonnet-4-5",
     AIProvider.OPENAI: "gpt-5-mini",  # 1M context, good quality/cost balance
+    AIProvider.GEMINI_VERTEX: "gemini-3-pro-preview",
+    AIProvider.ANTHROPIC_VERTEX: "claude-sonnet-4@20250514",
 }
 
 
@@ -216,6 +220,8 @@ _DEFAULT_SYNTHESIS_MODELS = {
     AIProvider.GEMINI: "gemini-3-flash-preview",
     AIProvider.ANTHROPIC: "claude-haiku-4-5",
     AIProvider.OPENAI: "gpt-5-nano",  # Ultra-cheap for synthesis
+    AIProvider.GEMINI_VERTEX: "gemini-2.5-flash",
+    AIProvider.ANTHROPIC_VERTEX: "claude-3-5-haiku@20241022",
 }
 
 
@@ -290,6 +296,22 @@ class Config(BaseSettings):
     )
     ai_api_key: SecretStr | None = Field(
         default=None, description="API key for cloud AI providers"
+    )
+
+    # Vertex AI configuration
+    vertex_project_id: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices(
+            "vertex_project_id", "ANTHROPIC_VERTEX_PROJECT_ID", "GOOGLE_CLOUD_PROJECT"
+        ),
+        description="GCP project ID for Vertex AI (required when using gemini-vertex or anthropic-vertex providers)",
+    )
+    vertex_location: str = Field(
+        default="us-central1",
+        validation_alias=AliasChoices(
+            "vertex_location", "cloud_ml_region", "CLOUD_ML_REGION"
+        ),
+        description="GCP region for Vertex AI (default: us-central1)",
     )
 
     # Ollama specific
@@ -740,6 +762,27 @@ class Config(BaseSettings):
                 )
         return key
 
+    @field_validator("vertex_project_id")
+    @classmethod
+    def validate_vertex_project_id(
+        cls, project_id: str | None, info: ValidationInfo
+    ) -> str | None:
+        """Ensure vertex_project_id is set for Vertex AI providers."""
+        if info.data.get("dry_run", False):
+            return project_id
+
+        provider = info.data.get("ai_provider")
+        if provider and provider in {
+            AIProvider.GEMINI_VERTEX,
+            AIProvider.ANTHROPIC_VERTEX,
+        }:
+            if not project_id or not project_id.strip():
+                raise ValueError(
+                    f"vertex_project_id is required for Vertex AI provider '{provider.value}'. "
+                    f"Set it as ANTHROPIC_VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT environment variable."
+                )
+        return project_id
+
     @field_validator("log_level")
     @classmethod
     def validate_log_level(cls, v: str) -> str:
@@ -1168,6 +1211,11 @@ class Config(BaseSettings):
         # Handle special flag transformations
         if cli_args.get("local"):
             mapped_args["platform_provider"] = PlatformProvider.LOCAL
+
+        # Special handling for vertex fields due to validation_alias
+        if "vertex_location" in cli_args and cli_args["vertex_location"] is not None:
+            # Map to the validation alias name instead of field name
+            mapped_args["CLOUD_ML_REGION"] = cli_args["vertex_location"]
 
         if cli_args.get("no_mr_summary"):
             mapped_args["include_mr_summary"] = False

@@ -101,7 +101,7 @@ This provides immediate feedback to assist human reviewers without replacing the
 
 ### Technical Implementation
 
-Built with Python 3.12+, LangChain for AI provider abstraction with **structured output** (v2.0), 
+Built with Python 3.12+, LangChain for AI provider abstraction with **structured output** (v2.0),
 **Jinja2 templates** for markdown rendering, GitPython for local Git operations, and modern
 development tooling (uv, ruff, mypy). Supports three deployment modes:
 - **Local Development**: Ollama + Local Git analysis (no external dependencies)

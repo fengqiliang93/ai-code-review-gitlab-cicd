@@ -119,6 +119,11 @@ ENABLE_REVIEW_SYNTHESIS=false ai-code-review --post      # Skip comment synthesi
 ai-code-review group/project 123 --no-mr-summary         # Compact format
 ai-code-review --local --ai-provider gemini                 # Local with cloud AI
 
+# VERTEX AI OPTIONS (GCP users)
+ANTHROPIC_VERTEX_PROJECT_ID=my-project ai-code-review --provider gemini-vertex --local
+ANTHROPIC_VERTEX_PROJECT_ID=my-project ai-code-review --provider anthropic-vertex --local  # Claude via Vertex AI
+ANTHROPIC_VERTEX_PROJECT_ID=my-project CLOUD_ML_REGION=us-east5 ai-code-review --provider anthropic-vertex --post
+
 # Context Generation (separate tool for creating project context)
 ai-generate-context                                    # Generate .ai_review/context.md
 ai-generate-context --output custom-context.md         # Custom output file
@@ -198,6 +203,7 @@ Arguments    Environment         ├─ GitHub Client ─┤  Context Prep   Lan
 
 **3. AI Providers (`providers/`)** ⭐:
 - LangChain-based abstraction (Ollama, Gemini, Anthropic)
+- **NEW**: Vertex AI support for both Gemini and Claude
 - Model override support for synthesis vs main review
 - Health checks use `httpx` (sync/async OK)
 
@@ -220,6 +226,7 @@ Arguments    Environment         ├─ GitHub Client ─┤  Context Prep   Lan
 2. Environment variables: `AI_PROVIDER=gemini AI_MODEL=gemini-3-pro-preview`
 3. YAML config file: `.ai_review/config.yml` (team-shareable)
 4. Defaults: Auto-selected per provider
+5. **Vertex AI**: Use `--provider gemini-vertex` or `--provider anthropic-vertex` with ANTHROPIC_VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT environment variable
 
 **Common Configurations**:
 
@@ -236,6 +243,13 @@ AI_API_KEY=your_key
 TEAM_CONTEXT_FILE=https://company.com/standards.md
 ENABLE_REVIEW_SYNTHESIS=true
 # In .gitlab-ci.yml or GitHub Actions:
+ai-code-review --post
+
+# Vertex AI configuration (GCP users) - Works with both Gemini and Claude
+ANTHROPIC_VERTEX_PROJECT_ID=my-gcp-project  # or GOOGLE_CLOUD_PROJECT
+CLOUD_ML_REGION=us-central1                 # default region
+AI_PROVIDER=gemini-vertex                   # or anthropic-vertex for Claude via Vertex AI
+# Ensure GCP authentication is set up (service account key or ADC)
 ai-code-review --post
 
 # Context generation with Context7
@@ -260,9 +274,9 @@ CONTEXT7_API_KEY=ctx7_xxx ai-generate-context --enable-context7
 
 ### Development Workflow
 
-**Testing**: Mock external dependencies, 75% coverage minimum, `@pytest.mark.asyncio` for async code  
-**Quality Checks**: Pre-commit hooks (ruff, mypy, pytest), strict type annotations  
-**Tools**: uv (packages), ruff (lint/format), pytest (testing)  
+**Testing**: Mock external dependencies, 75% coverage minimum, `@pytest.mark.asyncio` for async code
+**Quality Checks**: Pre-commit hooks (ruff, mypy, pytest), strict type annotations
+**Tools**: uv (packages), ruff (lint/format), pytest (testing)
 **Config**: YAML-based via `.ai_review/config.yml`
 
 ## Common Review Issues & Solutions

@@ -54,7 +54,9 @@ class TestGeminiProvider:
     def test_config_validation_empty_api_key(self) -> None:
         """Test that Config validation catches empty API key for Gemini."""
         # This validation now happens at Config level, not Provider level
-        with pytest.raises(ValueError, match="API key is required for cloud provider"):
+        with pytest.raises(
+            ValueError, match="API key is required for cloud provider 'gemini'"
+        ):
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.GEMINI,
@@ -72,7 +74,7 @@ class TestGeminiProvider:
         provider = GeminiProvider(dry_run_config)
         assert provider.is_available() is True
 
-    @patch("ai_code_review.providers.gemini.ChatGoogleGenerativeAI")
+    @patch("langchain_google_genai.ChatGoogleGenerativeAI")
     @patch("structlog.get_logger")
     def test_create_client_success(
         self, mock_logger: MagicMock, mock_chat: MagicMock, test_config: Config
@@ -98,7 +100,7 @@ class TestGeminiProvider:
         )
         mock_logger_instance.info.assert_called_once()
 
-    @patch("ai_code_review.providers.gemini.ChatGoogleGenerativeAI")
+    @patch("langchain_google_genai.ChatGoogleGenerativeAI")
     def test_create_client_failure(
         self, mock_chat: MagicMock, test_config: Config
     ) -> None:
@@ -106,7 +108,9 @@ class TestGeminiProvider:
         mock_chat.side_effect = Exception("API connection failed")
 
         provider = GeminiProvider(test_config)
-        with pytest.raises(AIProviderError, match="Failed to create Gemini client"):
+        with pytest.raises(
+            AIProviderError, match="Failed to create Gemini Direct API client"
+        ):
             provider._create_client()
 
     def test_get_adaptive_context_size_standard(self, test_config: Config) -> None:

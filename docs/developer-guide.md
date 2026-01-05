@@ -771,7 +771,7 @@ def settings_customise_sources(
     file_secret_settings: PydanticBaseSettingsSource,
 ) -> tuple[PydanticBaseSettingsSource, ...]:
     """Configure settings sources priority.
-    
+
     Priority order (first = highest):
     1. init_settings - CLI arguments passed to constructor
     2. env_settings - Environment variables
@@ -780,11 +780,11 @@ def settings_customise_sources(
     5. field defaults (implicit)
     """
     sources = [init_settings, env_settings, dotenv_settings]
-    
+
     # Add config file source unless disabled
     if not no_config_file:
         sources.append(ConfigFileSettingsSource(settings_cls, config_path=config_path))
-    
+
     return tuple(sources)
 ```
 
@@ -794,26 +794,26 @@ def settings_customise_sources(
 # In src/ai_code_review/models/settings_sources.py
 class ConfigFileSettingsSource(PydanticBaseSettingsSource):
     """Settings source that loads from YAML config file.
-    
+
     Supports:
     - Auto-detection of .ai_review/config.yml
     - Explicit config file path via constructor
     - Graceful handling of missing files (returns empty dict)
     - Validation of YAML syntax and structure
     """
-    
+
     def _load_yaml(self) -> dict[str, Any]:
         if not self._config_path.exists():
             if self._require_exists:
                 raise ValueError(f"Config file not found: {self._config_path}")
             return {}
-        
+
         with open(self._config_path) as f:
             data = yaml.safe_load(f) or {}
             if not isinstance(data, dict):
                 raise ValueError("Config file must contain a YAML object")
             return data
-    
+
     def __call__(self) -> dict[str, Any]:
         return self._load_yaml()
 ```
@@ -921,7 +921,7 @@ def test_new_feature_config_loading(tmp_path, monkeypatch):
     # Create a temp config file
     config_file = tmp_path / "config.yml"
     config_file.write_text("new_feature_enabled: false")
-    
+
     # Test that config file is loaded correctly
     config = Config(config_file=str(config_file))
     assert config.new_feature_enabled == False

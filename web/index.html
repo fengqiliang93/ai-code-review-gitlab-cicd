@@ -67,7 +67,7 @@
     <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
 
     <div id="app" class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
+
         <header class="text-center mb-6"> <!-- Reduced mb-12 to mb-6 -->
             <div class="inline-flex items-center space-x-4 mb-2"> <!-- Reduced mb-4 to mb-2 -->
                 <h1 class="text-4xl md:text-5xl font-bold text-accent">🤖 AI Code Review</h1>
@@ -148,7 +148,7 @@
                         <div id="ci-cd" class="use-case-content">
                             <h3 class="text-xl font-semibold text-gray-200 mb-4">Integration into the CI/CD Pipeline</h3>
                             <p class="mb-4 text-gray-300">This is the <strong>core use case</strong>. The tool integrates directly with <strong>GitLab</strong> and <strong>GitHub</strong> to provide automated reviews on every Merge Request or Pull Request. The key command is <code>--post</code>, which generates the review and publishes it as a comment.</p>
-                            
+
                             <div class="grid md:grid-cols-2 gap-6 mt-6 code-block-container">
                                 <div>
                                     <h4 class="font-medium mb-2 text-gray-400">Example: GitLab CI/CD (<span class="font-fira-code">.gitlab-ci.yml</span>)</h4>
@@ -193,7 +193,7 @@
                         <div id="remote" class="use-case-content hidden">
                             <h3 class="text-xl font-semibold text-gray-200 mb-4">Remote Reviews (Terminal Analysis)</h3>
                             <p class="mb-4 text-gray-300">Analyze existing Merge Requests or Pull Requests directly from your terminal <strong>without posting comments</strong>. This is useful for manual verification or saving the review to a local file.</p>
-                            
+
                             <h4 class="font-medium mt-6 mb-2 text-gray-400">Examples: Analyze and Post</h4>
                              <div class="grid md:grid-cols-2 gap-6 mt-6 code-block-container">
                                 <div>
@@ -276,7 +276,7 @@ ai-code-review --local --target-branch develop</code></pre>
         </main>
 
     </div>
-    
+
     <!-- Modal for Features -->
     <div id="feature-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center p-4 hidden z-50">
         <div class="feature-card rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -302,7 +302,7 @@ ai-code-review --local --target-branch develop</code></pre>
             const modalClose = document.getElementById('modal-close');
             const modalTitle = document.getElementById('modal-title');
             const modalContent = document.getElementById('modal-content');
-            
+
 
             const copyButtons = document.querySelectorAll('.copy-btn');
 
@@ -449,7 +449,7 @@ ai-generate-context . --section ci_docs --enable-ci-docs</code></pre>
                     });
                 });
             });
-            
+
             featureCards.forEach(card => {
                 card.addEventListener('click', () => {
                     const featureId = card.dataset.feature;
@@ -461,12 +461,12 @@ ai-generate-context . --section ci_docs --enable-ci-docs</code></pre>
                     }
                 });
             });
-            
+
             modalClose.addEventListener('click', () => modal.classList.add('hidden'));
             modal.addEventListener('click', (e) => {
                 if(e.target === modal) modal.classList.add('hidden');
             });
-            
+
             copyButtons.forEach(button => {
                 button.addEventListener('click', () => {
                     const pre = button.parentElement.querySelector('pre');
@@ -474,7 +474,7 @@ ai-generate-context . --section ci_docs --enable-ci-docs</code></pre>
                         // For the GitHub example, strip the HTML/Tailwind styling used for variable names
                         let textToCopy = pre.innerText;
                         textToCopy = textToCopy.replace(/\$\{\s*<span[^>]*>(.*?)<\/span>\}/g, (match, p1) => `\${${p1}}`);
-                        
+
                         navigator.clipboard.writeText(textToCopy)
                             .then(() => {
                                 button.textContent = 'Copied!';
@@ -486,7 +486,7 @@ ai-generate-context . --section ci_docs --enable-ci-docs</code></pre>
                     }
                 });
             });
-            
+
             const initialSection = 'general';
             showSection(initialSection);
 

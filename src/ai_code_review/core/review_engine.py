@@ -100,6 +100,10 @@ class ReviewEngine:
             from ai_code_review.providers.gemini import GeminiProvider
 
             return GeminiProvider(config_to_use)
+        elif config_to_use.ai_provider == AIProvider.GEMINI_VERTEX:
+            from ai_code_review.providers.gemini_vertex import VertexGeminiProvider
+
+            return VertexGeminiProvider(config_to_use)
         elif config_to_use.ai_provider == AIProvider.ANTHROPIC:
             from ai_code_review.providers.anthropic import AnthropicProvider
 
@@ -108,6 +112,12 @@ class ReviewEngine:
             from ai_code_review.providers.openai import OpenAIProvider
 
             return OpenAIProvider(config_to_use)
+        elif config_to_use.ai_provider == AIProvider.ANTHROPIC_VERTEX:
+            from ai_code_review.providers.anthropic_vertex import (
+                VertexAnthropicProvider,
+            )
+
+            return VertexAnthropicProvider(config_to_use)
 
         raise AIProviderError(
             f"AI provider '{config_to_use.ai_provider}' not yet implemented",

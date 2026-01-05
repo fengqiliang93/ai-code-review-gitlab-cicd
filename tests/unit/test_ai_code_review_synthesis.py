@@ -29,7 +29,14 @@ from ai_code_review.utils.prompts import (
 def test_config_synthesis_model_defaults():
     """Test Config.get_synthesis_model() uses constants."""
     for provider in AIProvider:
-        config = Config(ai_provider=provider, gitlab_token="test", ai_api_key="aaa")
+        # Handle vertex providers that need vertex_project_id
+        kwargs = {"ai_provider": provider, "gitlab_token": "test"}
+        if provider in [AIProvider.GEMINI_VERTEX, AIProvider.ANTHROPIC_VERTEX]:
+            kwargs["vertex_project_id"] = "test-project"
+        if provider not in [AIProvider.OLLAMA]:
+            kwargs["ai_api_key"] = "test-key"
+
+        config = Config(**kwargs)
         # default synthesis_model should be the provider's default
         assert config.synthesis_model == _DEFAULT_SYNTHESIS_MODELS[provider]
 

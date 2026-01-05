@@ -48,10 +48,12 @@ src/ai_code_review/
 │   └── review.py           # Review result models (Pydantic schemas for structured output)
 ├── providers/
 │   ├── base.py             # AI provider interface
-│   ├── anthropic.py        # Claude integration
-│   ├── gemini.py           # Gemini integration
+│   ├── anthropic.py        # Claude Direct API integration
+│   ├── anthropic_vertex.py # Claude via Google Vertex AI (recommended for GCP users)
+│   ├── gemini.py           # Gemini Direct API integration
+│   ├── gemini_vertex.py    # Gemini via Google Vertex AI (recommended for GCP users)
 │   ├── openai.py           # OpenAI GPT-5.x integration
-│   └── ollama.py           # Ollama integration
+│   └── ollama.py           # Ollama local integration
 └── utils/
     ├── prompts.py          # LangChain prompt templates (structured output, CoT reasoning)
     ├── templates.py        # Jinja2 template engine and filters
@@ -71,8 +73,7 @@ tests/
 **Key Components:**
 - **`ReviewEngine`:** The central orchestrator in `src/ai_code_review/core/review_engine.py`. It initializes platform clients (e.g., GitLab, GitHub) and AI providers based on the configuration, and manages the end-to-end process of fetching code, generating a review, and posting it.
 - **Pydantic Models:** Used extensively in `src/ai_code_review/models/config.py` and `src/context_generator/models.py`. `pydantic.BaseSettings` is used for application configuration, providing type validation and loading from environment variables. `pydantic.BaseModel` is used for data structures throughout the application.
-- **Provider Abstraction:** The system uses a factory pattern (`_create_platform_client`, `_create_ai_provider` in `ReviewEngine`) and interfaces (`PlatformClientInterface`, `BaseAIProvider`) to decouple the core logic from specific implementations of AI services (Gemini, OpenAI, Anthropic, Ollama) and code platforms (GitLab, GitHub).
-**Entry Points:** The application is a command-line tool. The main entry point is defined in `src/ai_code_review/cli.py` using the `click` library. It parses arguments, loads the `Config` object, and instantiates and runs the `ReviewEngine`.
+- **Provider Abstraction:** The system uses a factory pattern (`_create_platform_client`, `_create_ai_provider` in `ReviewEngine`) and interfaces (`PlatformClientInterface`, `BaseAIProvider`) to decouple the core logic from specific implementations of AI services (Gemini, OpenAI, Anthropic, Ollama, Vertex AI) and code platforms (GitLab, GitHub).
 
 ### Important Files for Review Context
 - **`src/ai_code_review/cli.py`** - Main entry point. Processes user inputs, loads configuration, and invokes `ReviewEngine`. Review exit code handling for different error types.
@@ -94,6 +95,13 @@ tests/
 - **`src/ai_code_review/models/platform.py`** - Platform data models including `PullRequestData`, `Review`, `ReviewComment`. Extended in v1.15.0 for comment synthesis support.
 - **`src/ai_code_review/models/review.py`** - Pydantic models for structured LLM output: `CodeReview`, `FileReview`, `ReviewComment`, `ReviewSummary`. **Critical for v2.0 structured output**. Fields have detailed `description` for LLM guidance. `ReviewResult.to_markdown()` uses Jinja2 templates.
 - **`src/ai_code_review/providers/base.py`** - Base provider interface. All AI providers must implement this. Includes adaptive context window methods.
+- **AI Providers**:
+  - `src/ai_code_review/providers/anthropic.py` - Claude Direct API integration. Uses lightweight health checks (API key validation only).
+  - `src/ai_code_review/providers/anthropic_vertex.py` - **Claude via Google Vertex AI** (recommended for GCP users). Requires `vertex_project_id` and GCP authentication. Uses actual API calls for health checks.
+  - `src/ai_code_review/providers/gemini.py` - Gemini Direct API integration. Uses lightweight health checks (API key validation only).
+  - `src/ai_code_review/providers/gemini_vertex.py` - **Gemini via Google Vertex AI** (recommended for GCP users). Requires `vertex_project_id` and GCP authentication. Uses actual API calls for health checks.
+  - `src/ai_code_review/providers/ollama.py` - Ollama local integration. Uses HTTP connectivity checks for health validation.
+  All implement `BaseAIProvider` interface with provider-specific authentication and health check strategies.
 - **Platform Clients**:
   - `src/ai_code_review/core/gitlab_client.py` - GitLab API integration via `python-gitlab`. Includes complete diff fetching via HTTP `.diff` endpoints using `unidiff` library.
   - `src/ai_code_review/core/github_client.py` - GitHub API integration via `PyGithub`. Includes complete diff fetching with GitHub.com vs Enterprise support using `unidiff` library.
@@ -161,6 +169,13 @@ tests/
   - Ensure provider-specific logic stays in provider classes, not in `ReviewEngine`
   - Review model override support (e.g., `_create_ai_provider(model_override="...")` for synthesis)
 
+- **[AI Provider Health Check Strategy]** - **IMPORTANT DEPRECATION**: Different providers use different health check approaches:
+  - **Direct API providers** (anthropic.py, gemini.py): Use **lightweight health checks** (API key validation only, no actual API calls). This avoids unnecessary API usage and costs during health checks.
+  - **Vertex AI providers** (anthropic_vertex.py, gemini_vertex.py): Use **actual API calls** for health checks due to GCP authentication complexity.
+  - **Ollama provider**: Uses HTTP connectivity checks to local server.
+  - **Deprecated approach**: Making actual API calls during health checks for Direct API providers was removed to avoid unnecessary costs and latency. Health checks now defer connectivity validation to the first real API call.
+  - **Review guidance**: Do NOT suggest adding actual API calls to Direct API provider health checks - this was intentionally reverted for cost optimization.
+
 - **[LangChain Prompt and Chain Management]** - Review synthesis and main review chains (v2.0 structured output):
   - Scrutinize changes to prompt templates in `utils/prompts.py` - ensure no format instructions, only reasoning guidance
   - Verify chain construction: `prompt | llm.with_structured_output(CodeReview)` for structured, `prompt | llm | StrOutputParser()` for fallback
@@ -183,6 +198,13 @@ tests/
   - Test with invalid inputs to ensure proper error messages
   - Verify environment variable mapping works via `BaseSettings`
   - Check that None/empty string values are handled correctly (use `.strip()`)
+
+- **[Vertex AI Configuration]** - New GCP-based providers require additional configuration:
+  - **Required fields**: `vertex_project_id` (GCP project ID) and `vertex_location` (GCP region, default: us-central1)
+  - **Configuration methods**: Environment variables (`ANTHROPIC_VERTEX_PROJECT_ID`, `GOOGLE_CLOUD_PROJECT`, `CLOUD_ML_REGION`) or config file (`vertex_project_id`, `vertex_location`)
+  - **Authentication**: Requires GCP authentication via `gcloud auth application-default login` or service account credentials
+  - **Provider selection**: Use `anthropic-vertex` or `gemini-vertex` instead of `anthropic` or `gemini` for GCP users
+  - **Health check behavior**: Vertex AI providers make actual API calls during health checks (unlike Direct API providers)
 
 - **[Custom Exception Handling and Exit Codes]** - Exceptions map to specific exit codes:
   - `ReviewSkippedError` → exit 0 (intentional skip, not an error)
@@ -440,7 +462,7 @@ def get_ai_model(self) -> str:
 
 **Two-Phase Review with Comment Synthesis**:
 
-1. **Phase 1 (Synthesis)**: 
+1. **Phase 1 (Synthesis)**:
    - Fetches up to 30 recent comments/reviews from platform API
    - Uses fast model (Gemini Flash, Claude Haiku) to synthesize key insights
    - Filters bot comments and system notes
@@ -485,7 +507,13 @@ Priority: `team_context_file > project_context_file > commit_history`
 
 ## Recent Major Features (since v1.12.0)
 
-### v2.0 - Structured Output with Jinja2 Templates (LATEST)
+### v2.0 - Vertex AI Support & Structured Output with Jinja2 Templates (LATEST)
+- **Vertex AI Integration**: Added Google Cloud Vertex AI support for both Claude and Gemini providers via `anthropic-vertex` and `gemini-vertex`
+  - Requires `vertex_project_id` and GCP authentication (service account or ADC)
+  - Recommended for GCP users to leverage existing cloud billing and quota management
+  - Uses actual API calls for health checks due to GCP authentication complexity
+  - Supports all Vertex AI regions (configurable via `vertex_location`)
+- **Health Check Optimization**: Reverted Direct API providers (anthropic.py, gemini.py) to lightweight health checks (API key validation only) to avoid unnecessary API usage and costs
 - **Structured Output Architecture**: Migrated from `StrOutputParser` to `llm.with_structured_output(CodeReview)` using Pydantic models
 - **Jinja2 Templating**: Separated data structure from presentation with platform-specific templates (`remote_review.md.j2`, `local_review.md.j2`)
 - **Prompt Optimization**: Removed ~2000 tokens of format instructions, added Chain-of-Thought (CoT) reasoning, focused on review quality
@@ -520,7 +548,7 @@ Priority: `team_context_file > project_context_file > commit_history`
 - All tests passing (773/773) - full backward compatibility maintained
 - No breaking changes in codebase - uses stable langchain_core APIs
 
-### v1.18.0 - Complete Diff Fetching System  
+### v1.18.0 - Complete Diff Fetching System
 - HTTP `.diff` endpoint fetching for GitLab and GitHub (all files included)
 - Robust parsing using `unidiff` library with content-based binary detection
 - Automatic transparent fallback to platform API if HTTP method fails
@@ -534,7 +562,7 @@ Priority: `team_context_file > project_context_file > commit_history`
 - Team/organization context support with remote URL loading
 - Synthesis model auto-selection per provider
 
-### v1.13.0 - Context Generator Enhancements  
+### v1.13.0 - Context Generator Enhancements
 - CI/CD documentation integration for context files
 - Context7 library integration for external documentation
 - Improved symlink handling in project structure

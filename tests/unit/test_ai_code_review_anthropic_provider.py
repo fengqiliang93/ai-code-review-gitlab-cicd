@@ -55,7 +55,9 @@ class TestAnthropicProvider:
     def test_config_validation_empty_api_key(self) -> None:
         """Test that Config validation catches empty API key for Anthropic."""
         # This validation now happens at Config level, not Provider level
-        with pytest.raises(ValueError, match="API key is required for cloud provider"):
+        with pytest.raises(
+            ValueError, match="API key is required for cloud provider 'anthropic'"
+        ):
             Config(
                 gitlab_token="test_token",
                 ai_provider=AIProvider.ANTHROPIC,
@@ -169,7 +171,9 @@ class TestAnthropicProvider:
         mock_chat.side_effect = Exception("API connection failed")
 
         provider = AnthropicProvider(test_config)
-        with pytest.raises(AIProviderError, match="Failed to create Anthropic client"):
+        with pytest.raises(
+            AIProviderError, match="Failed to create Anthropic Direct API client"
+        ):
             provider._create_client()
 
     def test_get_adaptive_context_size_standard(self, test_config: Config) -> None:

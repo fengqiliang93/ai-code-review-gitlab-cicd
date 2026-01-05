@@ -1392,9 +1392,9 @@ The synthesis focuses on:
 ## Review Context and Previous Discussions
 
 ### CRITICAL Author Corrections
-- Author clarified that `process_data()` intentionally uses synchronous I/O 
+- Author clarified that `process_data()` intentionally uses synchronous I/O
   because the external API doesn't support async (comment on utils.py:45)
-- Author explained the TODO on line 123 is tracked in issue #456 and will 
+- Author explained the TODO on line 123 is tracked in issue #456 and will
   be addressed in next sprint
 
 ### Addressed Issues
@@ -1405,7 +1405,7 @@ The synthesis focuses on:
 - Performance optimization of `calculate_metrics()` still under discussion
 - Team considering migration to Pydantic v2 (not yet decided)
 
-**Note:** The above synthesis helps avoid repeating suggestions about 
+**Note:** The above synthesis helps avoid repeating suggestions about
 synchronous I/O or requesting type hints that were already added.
 ```
 

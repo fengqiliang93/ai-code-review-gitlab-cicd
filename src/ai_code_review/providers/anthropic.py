@@ -37,15 +37,16 @@ class AnthropicProvider(BaseAIProvider):
             logger.info("Anthropic rate limit status", **rate_limit_info)
 
     def _create_client(self) -> BaseChatModel:
-        """Create ChatAnthropic client instance."""
+        """Create Anthropic client instance (Direct API only)."""
         try:
             # Import logger here to avoid circular imports
             import structlog
 
             logger = structlog.get_logger()
 
+            # Use direct Anthropic API
             logger.info(
-                "Creating Anthropic client",
+                "Creating direct API Anthropic client",
                 model=self.model_name,
                 max_tokens=self.config.max_tokens,
                 temperature=self.config.temperature,
@@ -66,7 +67,7 @@ class AnthropicProvider(BaseAIProvider):
             )
         except Exception as e:
             raise AIProviderError(
-                f"Failed to create Anthropic client: {e}", "anthropic"
+                f"Failed to create Anthropic Direct API client: {e}", "anthropic"
             ) from e
 
     def is_available(self) -> bool:
@@ -74,8 +75,7 @@ class AnthropicProvider(BaseAIProvider):
         if self.config.dry_run:
             return True
 
-        # For cloud providers, we assume availability if we have an API key
-        # Real availability check would require an actual API call
+        # For direct API, check if we have an API key
         return bool(self.config.ai_api_key)
 
     def get_adaptive_context_size(
@@ -135,8 +135,8 @@ class AnthropicProvider(BaseAIProvider):
                     "provider": "anthropic",
                 }
 
+            # Basic validation - check required authentication for direct API
             # API key validation is already done by Pydantic validators in Config
-            # If we reached here, the API key is present and non-empty
             # We don't make actual API calls here to avoid:
             # 1. Unnecessary API usage/costs
             # 2. Slow health checks
@@ -146,7 +146,7 @@ class AnthropicProvider(BaseAIProvider):
                 "api_key_configured": True,
                 "model": self.model_name,
                 "provider": "anthropic",
-                "note": "API key validated. Connectivity will be verified on first use.",
+                "note": "Health check is lightweight - API connectivity verified on first API call",
             }
 
         except Exception as e:

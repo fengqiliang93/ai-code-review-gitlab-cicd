@@ -276,6 +276,11 @@ def _setup_logging(config: Config) -> None:
     help="Ollama server URL (default: http://localhost:11434)",
 )
 @click.option(
+    "--vertex-location",
+    default=None,
+    help="GCP region for Vertex AI (default: us-central1)",
+)
+@click.option(
     "--temperature",
     type=float,
     default=None,
@@ -455,6 +460,11 @@ def main(**kwargs: Any) -> None:
         \b
         # Health check
         ai-code-review --health-check
+        \b
+        # Vertex AI (with GCP authentication) - supports both Gemini and Claude
+        ai-code-review --provider gemini-vertex --vertex-location us-east5 --local   # Uses env vars for project ID
+        ai-code-review --provider anthropic-vertex --vertex-location us-east5 --local   # Uses env vars for project ID
+        ai-code-review group/project 123 --provider gemini-vertex --post  # Uses env vars
         \b
         # Local testing
         ai-code-review group/project 123 --provider ollama --dry-run
