@@ -41,66 +41,18 @@ class VertexAnthropicProvider(AnthropicProvider):
                     "anthropic-vertex",
                 )
 
-            # Use Anthropic's official Vertex AI client (most reliable for Claude models)
-            from anthropic import AnthropicVertex
-            from langchain_core.callbacks.manager import CallbackManagerForLLMRun
-            from langchain_core.language_models.chat_models import BaseChatModel
-            from langchain_core.messages import AIMessage, BaseMessage
-            from langchain_core.outputs import ChatGeneration, ChatResult
+            # Use LangChain's official ChatAnthropicVertex integration
+            from langchain_google_vertexai.model_garden import ChatAnthropicVertex
 
-            class AnthropicVertexAdapter(BaseChatModel):
-                """Lightweight adapter to make AnthropicVertex work with LangChain chains."""
-
-                model_config = {"arbitrary_types_allowed": True}
-                client: Any = None
-                model_name: str = ""
-                config: Any = None
-
-                def __init__(self, project_id: str, region: str, **kwargs: Any) -> None:
-                    super().__init__(**kwargs)
-                    self.client = AnthropicVertex(
-                        project_id=project_id,
-                        region=region,
-                    )
-
-                def _generate(
-                    self,
-                    messages: list[BaseMessage],
-                    stop: list[str] | None = None,
-                    run_manager: CallbackManagerForLLMRun | None = None,
-                    **kwargs: Any,
-                ) -> ChatResult:
-                    # Convert to Anthropic format
-                    anthropic_messages = []
-                    for msg in messages:
-                        role = "user" if msg.type == "human" else "assistant"
-                        anthropic_messages.append(
-                            {"role": role, "content": str(msg.content)}
-                        )
-
-                    response = self.client.messages.create(
-                        model=self.model_name,
-                        messages=anthropic_messages,
-                        max_tokens=self.config.max_tokens,
-                        temperature=self.config.temperature,
-                    )
-
-                    content = response.content[0].text if response.content else ""
-                    message = AIMessage(content=content)
-                    return ChatResult(generations=[ChatGeneration(message=message)])
-
-                @property
-                def _llm_type(self) -> str:
-                    return "anthropic_vertex"
-
-            # Create and configure the adapter
-            adapter = AnthropicVertexAdapter(
-                project_id=self.config.vertex_project_id,
-                region=self.config.vertex_location,
+            return ChatAnthropicVertex(
+                model=self.model_name,
+                project=self.config.vertex_project_id,
+                location=self.config.vertex_location,
+                max_output_tokens=self.config.max_tokens,
+                temperature=self.config.temperature,
+                timeout=self.config.llm_timeout,
+                max_retries=self.config.llm_max_retries,
             )
-            adapter.model_name = self.model_name
-            adapter.config = self.config
-            return adapter
         except Exception as e:
             raise AIProviderError(
                 f"Failed to create Anthropic Vertex AI client: {e}", "anthropic-vertex"
