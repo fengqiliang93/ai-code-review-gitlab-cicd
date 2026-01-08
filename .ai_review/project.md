@@ -293,6 +293,14 @@ tests/
   - **Implementation**: See `models/config.py` lines 555-578 (`set_ai_model` validator) and line 285-290 (field definition with `validate_default=True`)
   - **Common false positive**: AI reviews often suggest using non-existent getter methods when they see `config.ai_model` - this is incorrect
 
+- **❌ Suggesting to use `ChatVertexAI` from `langchain-google-vertexai` instead of `ChatGoogleGenerativeAI` with `vertexai=True`**:
+  - **Why it's wrong**: `ChatGoogleGenerativeAI` from `langchain-google-genai` supports Vertex AI via the `vertexai=True` parameter as a unified interface
+  - **Current implementation**: `gemini_vertex.py` correctly uses `ChatGoogleGenerativeAI(vertexai=True, project=..., location=...)` 
+  - **Benefits of unified approach**: Same class for both Direct API and Vertex AI modes, simpler inheritance from `GeminiProvider`, less code duplication
+  - **Both libraries exist**: `langchain-google-genai` and `langchain-google-vertexai` are both valid, but the project chose the unified interface
+  - **Common false positive**: AI reviews see two libraries and assume Vertex AI should use `langchain-google-vertexai` - this is incorrect for this codebase
+  - **Implementation location**: See `src/ai_code_review/providers/gemini_vertex.py` for the correct pattern
+
 ## Common Pitfalls & Anti-Patterns
 
 *   **❌ Using `default_factory` with field references** (commit `8fbf91b`):
