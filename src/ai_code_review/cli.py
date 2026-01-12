@@ -723,10 +723,15 @@ async def _run_review(
                 )
                 # Continue execution - show review in stdout as fallback
 
-        # Output review with correct template for platform
+        # Output review with correct template - use plain text format when not posting
         from ai_code_review.utils.templates import get_template_type_for_platform
 
-        template_type = get_template_type_for_platform(config.platform_provider)
+        # Use local template (plain text) when not posting, otherwise use platform-specific template
+        if config.post:
+            template_type = get_template_type_for_platform(config.platform_provider)
+        else:
+            # Use plain text template for file output or terminal display
+            template_type = "local"
 
         review_output = result.to_markdown(
             template_type=template_type,

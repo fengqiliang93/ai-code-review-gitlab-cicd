@@ -93,12 +93,14 @@ class VertexAnthropicProvider(AnthropicProvider):
 
                 test_message = HumanMessage(content="test")
 
-                # Use a very short timeout for health check
+                # Create client and make a minimal API call for health check
                 client = self._create_client()
 
-                # Make a minimal API call - this will validate the API key and connectivity
+                # Make a minimal API call with short timeout - just to verify connectivity
                 # We don't need the actual response, just to verify the call works
-                await client.ainvoke([test_message])
+                import asyncio
+
+                await asyncio.wait_for(client.ainvoke([test_message]), timeout=10.0)
 
                 return {
                     "status": "healthy",

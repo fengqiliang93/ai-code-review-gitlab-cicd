@@ -75,7 +75,8 @@ class AnthropicProvider(BaseAIProvider):
         if self.config.dry_run:
             return True
 
-        # For direct API, check if we have an API key
+        # For direct API, we assume availability if we have an API key
+        # Real availability check would require an actual API call
         return bool(self.config.ai_api_key)
 
     def get_adaptive_context_size(

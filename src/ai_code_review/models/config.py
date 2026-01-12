@@ -68,8 +68,8 @@ class AIProvider(str, Enum):
     ANTHROPIC_VERTEX = "anthropic-vertex"
 
 
-# Cloud AI providers that require API keys (excludes Vertex AI providers which use GCP auth)
-CLOUD_PROVIDERS = {
+# AI providers that require API keys (excludes Ollama and Vertex AI providers)
+KEY_REQUIRED_PROVIDERS = {
     AIProvider.GEMINI,
     AIProvider.OPENAI,
     AIProvider.ANTHROPIC,
@@ -746,7 +746,7 @@ class Config(BaseSettings):
         # can rely on this being set because ai_provider is
         # defined before ai_api_key
         provider = info.data.get("ai_provider")
-        if provider and provider in CLOUD_PROVIDERS:
+        if provider and provider in KEY_REQUIRED_PROVIDERS:
             # Check if API key is empty
             if not key or not key.get_secret_value().strip():
                 provider_urls = {

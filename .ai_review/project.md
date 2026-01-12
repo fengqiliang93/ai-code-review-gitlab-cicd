@@ -53,7 +53,7 @@ src/ai_code_review/
 │   ├── gemini.py           # Gemini Direct API integration
 │   ├── gemini_vertex.py    # Gemini via Google Vertex AI (recommended for GCP users)
 │   ├── openai.py           # OpenAI GPT-5.x integration
-│   └── ollama.py           # Ollama local integration
+│   └── ollama.py           # Ollama integration
 └── utils/
     ├── prompts.py          # LangChain prompt templates (structured output, CoT reasoning)
     ├── templates.py        # Jinja2 template engine and filters
@@ -74,6 +74,7 @@ tests/
 - **`ReviewEngine`:** The central orchestrator in `src/ai_code_review/core/review_engine.py`. It initializes platform clients (e.g., GitLab, GitHub) and AI providers based on the configuration, and manages the end-to-end process of fetching code, generating a review, and posting it.
 - **Pydantic Models:** Used extensively in `src/ai_code_review/models/config.py` and `src/context_generator/models.py`. `pydantic.BaseSettings` is used for application configuration, providing type validation and loading from environment variables. `pydantic.BaseModel` is used for data structures throughout the application.
 - **Provider Abstraction:** The system uses a factory pattern (`_create_platform_client`, `_create_ai_provider` in `ReviewEngine`) and interfaces (`PlatformClientInterface`, `BaseAIProvider`) to decouple the core logic from specific implementations of AI services (Gemini, OpenAI, Anthropic, Ollama, Vertex AI) and code platforms (GitLab, GitHub).
+- **Entry Points:** The application is a command-line tool. The main entry point is defined in `src/ai_code_review/cli.py` using the `click` library. It parses arguments, loads the `Config` object, and instantiates and runs the `ReviewEngine`.
 
 ### Important Files for Review Context
 - **`src/ai_code_review/cli.py`** - Main entry point. Processes user inputs, loads configuration, and invokes `ReviewEngine`. Review exit code handling for different error types.
@@ -100,7 +101,7 @@ tests/
   - `src/ai_code_review/providers/anthropic_vertex.py` - **Claude via Google Vertex AI** (recommended for GCP users). Requires `vertex_project_id` and GCP authentication. Uses actual API calls for health checks.
   - `src/ai_code_review/providers/gemini.py` - Gemini Direct API integration. Uses lightweight health checks (API key validation only).
   - `src/ai_code_review/providers/gemini_vertex.py` - **Gemini via Google Vertex AI** (recommended for GCP users). Requires `vertex_project_id` and GCP authentication. Uses actual API calls for health checks.
-  - `src/ai_code_review/providers/ollama.py` - Ollama local integration. Uses HTTP connectivity checks for health validation.
+  - `src/ai_code_review/providers/ollama.py` - Ollama integration. Uses HTTP connectivity checks for health validation.
   All implement `BaseAIProvider` interface with provider-specific authentication and health check strategies.
 - **Platform Clients**:
   - `src/ai_code_review/core/gitlab_client.py` - GitLab API integration via `python-gitlab`. Includes complete diff fetching via HTTP `.diff` endpoints using `unidiff` library.
@@ -295,7 +296,7 @@ tests/
 
 - **❌ Suggesting to use `ChatVertexAI` from `langchain-google-vertexai` instead of `ChatGoogleGenerativeAI` with `vertexai=True`**:
   - **Why it's wrong**: `ChatGoogleGenerativeAI` from `langchain-google-genai` supports Vertex AI via the `vertexai=True` parameter as a unified interface
-  - **Current implementation**: `gemini_vertex.py` correctly uses `ChatGoogleGenerativeAI(vertexai=True, project=..., location=...)` 
+  - **Current implementation**: `gemini_vertex.py` correctly uses `ChatGoogleGenerativeAI(vertexai=True, project=..., location=...)`
   - **Benefits of unified approach**: Same class for both Direct API and Vertex AI modes, simpler inheritance from `GeminiProvider`, less code duplication
   - **Both libraries exist**: `langchain-google-genai` and `langchain-google-vertexai` are both valid, but the project chose the unified interface
   - **Common false positive**: AI reviews see two libraries and assume Vertex AI should use `langchain-google-vertexai` - this is incorrect for this codebase
