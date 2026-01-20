@@ -587,6 +587,7 @@ class GitLabClient(BasePlatformClient):
 
         # Look for AI review markers in the thread body
         ai_markers = [
+            "# 🤖 AI Code Review",
             "🤖 AI Code Review",
             "# AI Code Review",
             "## AI Code Review",
