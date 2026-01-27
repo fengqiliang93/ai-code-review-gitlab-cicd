@@ -47,7 +47,7 @@ Review your **local Git changes** before committing. No platform tokens required
 
 ### Local Setup
 
-#### ption 1: Ollama (Completely Local - Recommended)
+#### Option 1: Ollama (Completely Local - Recommended)
 
 ```bash
 # Install and start Ollama
