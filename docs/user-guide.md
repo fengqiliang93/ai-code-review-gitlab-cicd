@@ -75,6 +75,14 @@ export AI_API_KEY=your_anthropic_api_key
 ai-code-review --local --ai-provider anthropic
 ```
 
+##### Vertex AI
+
+If you are using Vertex AI, make sure [to have authentication set up](https://docs.cloud.google.com/docs/authentication/application-default-credentials#personal).
+
+You should then invoke the tool with `--ai-provider` (`gemini-vertex` or `anthropic-vertex`). You can optionally specify `--vertex-location` (defaults to `us-central1`).
+
+Also make sure that you specify your GCP project via `GOOGLE_CLOUD_PROJECT` environment variable.
+
 ### Local Basic Usage
 
 ```bash
