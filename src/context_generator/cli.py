@@ -12,7 +12,7 @@ import click
 import structlog
 import yaml
 
-from ai_code_review.models.config import Config
+from ai_code_review.models.config import KEY_REQUIRED_PROVIDERS, AIProvider, Config
 from ai_code_review.models.settings_sources import DEFAULT_CONFIG_PATH
 from context_generator.core.context_builder import ContextBuilder
 from context_generator.models import CIDocsConfig, Context7Config
@@ -45,7 +45,7 @@ logger = structlog.get_logger(__name__)
 @click.option(
     "--provider",
     default=None,
-    type=click.Choice(["ollama", "anthropic", "gemini"]),
+    type=click.Choice([p.value for p in AIProvider]),
     help="AI provider for intelligent analysis (default: gemini)",
 )
 @click.option("--model", help="AI model (defaults to provider default)")
@@ -164,7 +164,7 @@ def generate_context(
     # If no provider specified, Config will use its default and validation happens there
     if (
         provider is not None
-        and provider in ["anthropic", "gemini"]
+        and AIProvider(provider) in KEY_REQUIRED_PROVIDERS
         and not ai_api_key
         and not dry_run
     ):
@@ -191,13 +191,13 @@ def generate_context(
     # This allows Config to use its natural defaults for unspecified values
     # Use CLI names that match Config.from_cli_args() mapping
     if provider is not None:
-        cli_args["provider"] = provider  # Maps to ai_provider in Config
+        cli_args["ai_provider"] = provider  # Maps to ai_provider in Config
     if model is not None:
-        cli_args["model"] = model  # Maps to ai_model in Config
+        cli_args["ai_model"] = model  # Maps to ai_model in Config
     if ai_api_key is not None:
         cli_args["ai_api_key"] = ai_api_key  # Direct mapping
     if ollama_url is not None:
-        cli_args["ollama_url"] = ollama_url  # Maps to ollama_base_url in Config
+        cli_args["ollama_base_url"] = ollama_url  # Maps to ollama_base_url in Config
 
     try:
         # Create config using from_cli_args for consistent CLI argument handling

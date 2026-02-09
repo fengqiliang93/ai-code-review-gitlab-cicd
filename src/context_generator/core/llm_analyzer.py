@@ -7,9 +7,12 @@ from typing import Any
 import structlog
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from ai_code_review.models.config import Config
+from ai_code_review.models.config import AIProvider, Config
 from ai_code_review.providers.anthropic import AnthropicProvider
+from ai_code_review.providers.anthropic_vertex import VertexAnthropicProvider
+from ai_code_review.providers.base import BaseAIProvider
 from ai_code_review.providers.gemini import GeminiProvider
+from ai_code_review.providers.gemini_vertex import VertexGeminiProvider
 from ai_code_review.providers.ollama import OllamaProvider
 
 logger = structlog.get_logger(__name__)
@@ -27,20 +30,22 @@ class SpecializedLLMAnalyzer:
         self.config = config
         self._provider = self._create_provider()
 
-    def _create_provider(
-        self,
-    ) -> AnthropicProvider | GeminiProvider | OllamaProvider:
+    def _create_provider(self) -> BaseAIProvider:
         """Create appropriate AI provider based on config."""
-        ai_provider = self.config.ai_provider.value.lower()
+        ai_provider = self.config.ai_provider
 
-        if ai_provider == "anthropic":
+        if ai_provider == AIProvider.ANTHROPIC:
             return AnthropicProvider(self.config)
-        elif ai_provider == "gemini":
+        elif ai_provider == AIProvider.ANTHROPIC_VERTEX:
+            return VertexAnthropicProvider(self.config)
+        elif ai_provider == AIProvider.GEMINI:
             return GeminiProvider(self.config)
-        elif ai_provider == "ollama":
+        elif ai_provider == AIProvider.GEMINI_VERTEX:
+            return VertexGeminiProvider(self.config)
+        elif ai_provider == AIProvider.OLLAMA:
             return OllamaProvider(self.config)
         else:
-            raise ValueError(f"Unsupported AI provider: {self.config.ai_provider}")
+            raise ValueError(f"Unsupported AI provider: {ai_provider}")
 
     async def call_llm(self, prompt: str, section_key: str = "") -> str:
         """Make single focused LLM call with consistent system prompt."""

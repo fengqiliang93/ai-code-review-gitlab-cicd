@@ -302,9 +302,9 @@ class TestContextGeneratorCLI:
 
                     # Verify mapping follows Config.from_cli_args expectations
                     call_args = mock_config_class.from_cli_args.call_args[0][0]
-                    assert "provider" in call_args  # Maps to ai_provider
-                    assert "model" in call_args  # Maps to ai_model
-                    assert "ollama_url" in call_args  # Maps to ollama_base_url
+                    assert "ai_provider" in call_args  # Maps to ai_provider
+                    assert "ai_model" in call_args  # Maps to ai_model
+                    assert "ollama_base_url" in call_args  # Maps to ollama_base_url
                     assert "gitlab_token" in call_args  # Dummy token
                     assert "github_token" in call_args  # Dummy token
 
