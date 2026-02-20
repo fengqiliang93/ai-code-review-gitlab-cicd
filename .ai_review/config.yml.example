@@ -33,7 +33,7 @@ forgejo_url: https://codeberg.org/api/v1
 ai_provider: gemini
 
 # AI model name for selected provider
-ai_model: gemini-3-pro-preview
+ai_model: gemini-3.1-pro-preview
 
 # API key (⚠️ NOT RECOMMENDED: use AI_API_KEY environment variable instead for security)
 # ai_api_key: your_api_key_here
@@ -186,11 +186,11 @@ log_level: INFO
 # ssl_verify: true
 # ssl_cert_path: /etc/ssl/certs/company-ca.pem
 # ai_provider: gemini
-# ai_model: gemini-3-pro-preview
+# ai_model: gemini-3.1-pro-preview
 
 # Example 4: Minimal config for basic usage
 # ai_provider: gemini
-# ai_model: gemini-3-pro-preview
+# ai_model: gemini-3.1-pro-preview
 # platform_provider: gitlab
 
 #==============================================================================

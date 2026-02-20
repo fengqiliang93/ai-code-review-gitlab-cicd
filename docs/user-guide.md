@@ -449,7 +449,7 @@ ai-code-review group/project 123 --config-file my-config.yml
 platform_provider: gitlab
 gitlab_url: https://gitlab.com
 ai_provider: gemini
-ai_model: gemini-3-pro-preview
+ai_model: gemini-3.1-pro-preview
 max_files: 50
 include_mr_summary: true
 
@@ -494,7 +494,7 @@ gitlab_url: https://gitlab.company.com
 ssl_verify: true
 ssl_cert_path: /etc/ssl/certs/company-ca.pem
 ai_provider: gemini
-ai_model: gemini-3-pro-preview
+ai_model: gemini-3.1-pro-preview
 
 # Project context
 enable_project_context: true
@@ -593,7 +593,7 @@ If the automatic token doesn't work in your organization:
 ```bash
 # AI Configuration
 AI_PROVIDER=gemini              # gemini, openai, anthropic (cloud providers only for CI/CD - no local models)
-AI_MODEL=gemini-3-pro-preview   # Model name (gemini-3-pro-preview, gpt-5-mini, claude-sonnet-4-5)
+AI_MODEL=gemini-3.1-pro-preview # Model name (gemini-3.1-pro-preview, gpt-5-mini, claude-sonnet-4-5)
 TEMPERATURE=0.1                 # Response randomness (0.1 default)
 MAX_TOKENS=8000                 # Max response tokens (8000 default)
 
@@ -1357,7 +1357,7 @@ The tool automatically selects fast/cheap models for synthesis based on your AI 
 
 | Provider   | Main Model (Example)        | Synthesis Model (Default)    | Cost Ratio |
 |------------|----------------------------|------------------------------|------------|
-| Gemini     | gemini-3-pro-preview       | gemini-3-flash-preview      | ~1/10      |
+| Gemini     | gemini-3.1-pro-preview     | gemini-3-flash-preview      | ~1/10      |
 | OpenAI     | gpt-5-mini                 | gpt-5-nano                  | ~1/4       |
 | Anthropic  | claude-sonnet-4-5          | claude-haiku-4-5            | ~1/5       |
 | Ollama     | qwen2.5-coder:14b          | qwen2.5-coder:14b (same)    | N/A        |

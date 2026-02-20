@@ -870,7 +870,7 @@ GITHUB_URL=https://api.github.com       # GitHub API URL (supports Enterprise)
 
 # Core AI Configuration
 AI_PROVIDER=gemini                      # gemini, anthropic, ollama (openai: configured but not implemented)
-AI_MODEL=gemini-3-pro-preview           # AI model name for selected provider
+AI_MODEL=gemini-3.1-pro-preview           # AI model name for selected provider
 AI_API_KEY=your_gemini_api_key_here     # Required for cloud providers (not needed for ollama)
 
 # AI Model Parameters (defaults optimized for code review)

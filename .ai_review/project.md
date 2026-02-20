@@ -288,7 +288,7 @@ tests/
 
 - **❌ Suggesting to use `config.get_ai_model()` or similar getter methods for `ai_model`**:
   - **Why it's wrong**: The method `get_ai_model()` does NOT exist - `ai_model` uses `@field_validator(mode="before")` with `validate_default=True` to automatically resolve None/empty values
-  - **What happens**: The validator runs during initialization and converts `None` to the provider's default model (e.g., `gemini-3-pro-preview` for Gemini)
+  - **What happens**: The validator runs during initialization and converts `None` to the provider's default model (e.g., `gemini-3.1-pro-preview` for Gemini)
   - **Result**: `config.ai_model` is NEVER `None` after Config initialization - direct field access is safe and correct
   - **Pattern applies to**: Both `ai_model` and `synthesis_model` fields
   - **Implementation**: See `models/config.py` lines 555-578 (`set_ai_model` validator) and line 285-290 (field definition with `validate_default=True`)

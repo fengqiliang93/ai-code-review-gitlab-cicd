@@ -154,7 +154,7 @@ An **AI-powered CLI tool** for automated code reviews supporting:
 
 **1. Multi-Modal AI Strategy**:
 - Local Dev: Ollama + `qwen2.5-coder:14b` (free, no API keys)
-- Production/CI: Gemini `gemini-3-pro-preview` (default)
+- Production/CI: Gemini `gemini-3.1-pro-preview` (default)
 - Synthesis: Fast models (Gemini Flash, Claude Haiku) for comment preprocessing
 - Quality: Claude Sonnet 4 for critical reviews
 
@@ -222,8 +222,8 @@ Arguments    Environment         ├─ GitHub Client ─┤  Context Prep   Lan
 **Priority Order**: `CLI args > Environment vars > Config file > Defaults`
 
 **Configuration Methods** (choose one or combine):
-1. CLI arguments: `--ai-provider gemini --ai-model gemini-3-pro-preview`
-2. Environment variables: `AI_PROVIDER=gemini AI_MODEL=gemini-3-pro-preview`
+1. CLI arguments: `--ai-provider gemini --ai-model gemini-3.1-pro-preview`
+2. Environment variables: `AI_PROVIDER=gemini AI_MODEL=gemini-3.1-pro-preview`
 3. YAML config file: `.ai_review/config.yml` (team-shareable)
 4. Defaults: Auto-selected per provider
 5. **Vertex AI**: Use `--provider gemini-vertex` or `--provider anthropic-vertex` with ANTHROPIC_VERTEX_PROJECT_ID or GOOGLE_CLOUD_PROJECT environment variable

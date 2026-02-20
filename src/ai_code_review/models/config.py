@@ -206,10 +206,10 @@ class SkipReviewConfig(BaseModel):
 # Default models for each AI provider
 _DEFAULT_MODELS = {
     AIProvider.OLLAMA: "qwen2.5-coder:14b",
-    AIProvider.GEMINI: "gemini-3-pro-preview",
+    AIProvider.GEMINI: "gemini-3.1-pro-preview",
     AIProvider.ANTHROPIC: "claude-sonnet-4-5",
     AIProvider.OPENAI: "gpt-5-mini",  # 1M context, good quality/cost balance
-    AIProvider.GEMINI_VERTEX: "gemini-3-pro-preview",
+    AIProvider.GEMINI_VERTEX: "gemini-3.1-pro-preview",
     AIProvider.ANTHROPIC_VERTEX: "claude-sonnet-4@20250514",
 }
 
@@ -629,7 +629,7 @@ class Config(BaseSettings):
             # Valid models based on https://ai.google.dev/gemini-api/docs/models
             valid_gemini_models = {
                 # Current models
-                "gemini-3-pro-preview",
+                "gemini-3.1-pro-preview",
                 "gemini-3-flash-preview",
                 "gemini-2.5-pro",
                 "gemini-2.5-flash",

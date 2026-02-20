@@ -17,7 +17,7 @@ def test_config() -> Config:
     return Config(
         gitlab_token="test_token",
         ai_provider=AIProvider.GEMINI_VERTEX,
-        ai_model="gemini-3-pro-preview",
+        ai_model="gemini-3.1-pro-preview",
         ai_api_key="test_api_key",  # Still needed for pydantic validation
         vertex_project_id="test-project-123",
         vertex_location="us-central1",
@@ -30,7 +30,7 @@ def dry_run_config() -> Config:
     return Config(
         gitlab_token="test_token",
         ai_provider=AIProvider.GEMINI_VERTEX,
-        ai_model="gemini-3-pro-preview",
+        ai_model="gemini-3.1-pro-preview",
         ai_api_key="test_api_key",
         vertex_project_id="test-project-123",
         vertex_location="us-central1",
@@ -44,7 +44,7 @@ def config_missing_project_id() -> Config:
     return Config(
         gitlab_token="test_token",
         ai_provider=AIProvider.GEMINI_VERTEX,
-        ai_model="gemini-3-pro-preview",
+        ai_model="gemini-3.1-pro-preview",
         ai_api_key="test_api_key",
         # vertex_project_id is intentionally missing
         vertex_location="us-central1",
@@ -60,7 +60,7 @@ class TestVertexGeminiProvider:
         provider = VertexGeminiProvider(test_config)
 
         assert provider.config == test_config
-        assert provider.model_name == "gemini-3-pro-preview"
+        assert provider.model_name == "gemini-3.1-pro-preview"
         assert provider.provider_name == "gemini-vertex"
         assert provider._client is None
 
@@ -108,7 +108,7 @@ class TestVertexGeminiProvider:
 
         assert client == mock_client
         mock_chat.assert_called_once_with(
-            model="gemini-3-pro-preview",
+            model="gemini-3.1-pro-preview",
             vertexai=True,
             project="test-project-123",
             location="us-central1",
@@ -156,7 +156,7 @@ class TestVertexGeminiProvider:
         expected = {
             "status": "healthy",
             "dry_run": True,
-            "model": "gemini-3-pro-preview",
+            "model": "gemini-3.1-pro-preview",
             "provider": "gemini-vertex",
         }
         assert result == expected
@@ -196,7 +196,7 @@ class TestVertexGeminiProvider:
         assert result["status"] == "healthy"
         assert result["authentication_configured"] is True
         assert result["api_connectivity"] is True
-        assert result["model"] == "gemini-3-pro-preview"
+        assert result["model"] == "gemini-3.1-pro-preview"
         assert result["provider"] == "gemini-vertex"
         assert result["mode"] == "vertex_ai"
 
