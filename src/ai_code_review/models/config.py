@@ -319,6 +319,12 @@ class Config(BaseSettings):
         default="http://localhost:11434",
         description="Ollama server URL for local development",
     )
+
+    # OpenAI specific
+    openai_base_url: str | None = Field(
+        default=None,
+        description="OpenAI API base URL override (for proxies or alternative endpoints)",
+    )
     http_timeout: float = Field(
         default=5.0,
         description="HTTP request timeout in seconds for API calls",
@@ -517,6 +523,22 @@ class Config(BaseSettings):
             raise ValueError(f"Invalid URL format: {v}")
 
         return v.rstrip("/")  # Remove trailing slash for consistency
+
+    @field_validator("openai_base_url")
+    @classmethod
+    def validate_openai_base_url(cls, v: str | None) -> str | None:
+        """Validate OpenAI base URL format if provided."""
+        if v is None:
+            return None
+
+        if not v.strip():
+            return None
+
+        url_pattern = r"^https?://[^\s/$.?#].[^\s]*$"
+        if not re.match(url_pattern, v):
+            raise ValueError(f"Invalid OpenAI base URL format: {v}")
+
+        return v.rstrip("/")
 
     @field_validator("ssl_cert_path")
     @classmethod

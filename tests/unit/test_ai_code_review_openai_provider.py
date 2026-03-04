@@ -95,8 +95,41 @@ class TestOpenAIProvider:
             max_tokens=8000,
             timeout=test_config.llm_timeout,
             max_retries=test_config.llm_max_retries,
+            base_url=None,
         )
         mock_logger_instance.info.assert_called_once()
+
+    @patch("ai_code_review.providers.openai.ChatOpenAI")
+    @patch("structlog.get_logger")
+    def test_create_client_with_custom_base_url(
+        self, mock_logger: MagicMock, mock_chat: MagicMock
+    ) -> None:
+        """Test client creation with custom base URL."""
+        mock_logger_instance = MagicMock()
+        mock_logger.return_value = mock_logger_instance
+        mock_client = MagicMock()
+        mock_chat.return_value = mock_client
+
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_model="gpt-5-mini",
+            ai_api_key="test_api_key",
+            openai_base_url="https://api.custom-openai.com/v1",
+        )
+        provider = OpenAIProvider(config)
+        client = provider._create_client()
+
+        assert client == mock_client
+        mock_chat.assert_called_once_with(
+            model="gpt-5-mini",
+            api_key=SecretStr("test_api_key"),
+            temperature=0.0,
+            max_tokens=8000,
+            timeout=config.llm_timeout,
+            max_retries=config.llm_max_retries,
+            base_url="https://api.custom-openai.com/v1",
+        )
 
     @patch("ai_code_review.providers.openai.ChatOpenAI")
     def test_timeout_uses_config_value(
@@ -377,3 +410,76 @@ class TestOpenAIProviderMaxChars:
             max_chars=500_000,
         )
         assert config.max_chars == 500_000
+
+
+class TestOpenAIBaseURL:
+    """Test OpenAI base URL configuration."""
+
+    def test_default_base_url_is_none(self) -> None:
+        """Test that default base_url is None."""
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_api_key="test_api_key",
+        )
+        assert config.openai_base_url is None
+
+    def test_custom_base_url_https(self) -> None:
+        """Test custom base URL with https."""
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_api_key="test_api_key",
+            openai_base_url="https://api.custom-openai.com/v1",
+        )
+        assert config.openai_base_url == "https://api.custom-openai.com/v1"
+
+    def test_custom_base_url_http(self) -> None:
+        """Test custom base URL with http."""
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_api_key="test_api_key",
+            openai_base_url="http://localhost:8080/v1",
+        )
+        assert config.openai_base_url == "http://localhost:8080/v1"
+
+    def test_base_url_trailing_slash_removed(self) -> None:
+        """Test that trailing slash is removed from base URL."""
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_api_key="test_api_key",
+            openai_base_url="https://api.custom-openai.com/v1/",
+        )
+        assert config.openai_base_url == "https://api.custom-openai.com/v1"
+
+    def test_base_url_empty_string_becomes_none(self) -> None:
+        """Test that empty string becomes None."""
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_api_key="test_api_key",
+            openai_base_url="   ",
+        )
+        assert config.openai_base_url is None
+
+    def test_invalid_base_url_raises_error(self) -> None:
+        """Test that invalid URL format raises error."""
+        with pytest.raises(ValueError, match="Invalid OpenAI base URL format"):
+            Config(
+                gitlab_token="test_token",
+                ai_provider=AIProvider.OPENAI,
+                ai_api_key="test_api_key",
+                openai_base_url="not-a-valid-url",
+            )
+
+    def test_base_url_via_env_var(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Test that base URL can be set via environment variable."""
+        monkeypatch.setenv("OPENAI_BASE_URL", "https://env-openai.example.com/v1")
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_api_key="test_api_key",
+        )
+        assert config.openai_base_url == "https://env-openai.example.com/v1"

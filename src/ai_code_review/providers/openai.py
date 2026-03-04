@@ -45,6 +45,7 @@ class OpenAIProvider(BaseAIProvider):
                 temperature=self.config.temperature,
                 timeout=self.config.llm_timeout,
                 max_retries=self.config.llm_max_retries,
+                base_url=self.config.openai_base_url,
             )
 
             return ChatOpenAI(
@@ -56,6 +57,7 @@ class OpenAIProvider(BaseAIProvider):
                 max_tokens=self.config.max_tokens,  # type: ignore[call-arg]
                 timeout=self.config.llm_timeout,
                 max_retries=self.config.llm_max_retries,
+                base_url=self.config.openai_base_url,
             )
         except Exception as e:
             raise AIProviderError(

@@ -276,6 +276,12 @@ def _setup_logging(config: Config) -> None:
     help="Ollama server URL (default: http://localhost:11434)",
 )
 @click.option(
+    "--openai-base-url",
+    "openai_base_url",
+    default=None,
+    help="OpenAI API base URL override (for proxies or alternative endpoints)",
+)
+@click.option(
     "--vertex-location",
     default=None,
     help="GCP region for Vertex AI (default: us-central1)",
