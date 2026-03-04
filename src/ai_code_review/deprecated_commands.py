@@ -25,7 +25,7 @@ def generate_context_deprecated() -> None:
         "\n"
         "  # For Cursor:\n"
         "  git clone https://github.com/juanje/context-generator.git \\\n"
-        "      ~/.cursor/skills-cursor/context-generator\n"
+        "      ~/.cursor/skills/context-generator\n"
         "\n"
         "▶️  Then ask your AI assistant:\n"
         '  "Generate a context file for this project"\n'

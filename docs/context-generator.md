@@ -30,7 +30,7 @@ git clone https://github.com/juanje/context-generator.git ~/.claude/skills/conte
 
 **Cursor:**
 ```bash
-git clone https://github.com/juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
+git clone https://github.com/juanje/context-generator.git ~/.cursor/skills/context-generator
 ```
 
 Restart your agent after cloning. The skill activates automatically.

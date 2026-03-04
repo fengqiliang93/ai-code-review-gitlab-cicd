@@ -404,7 +404,7 @@ The `ai-generate-context` command was removed in v2.5.0. Use the standalone
 git clone https://github.com/juanje/context-generator.git ~/.claude/skills/context-generator
 
 # Install for Cursor
-git clone https://github.com/juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
+git clone https://github.com/juanje/context-generator.git ~/.cursor/skills/context-generator
 ```
 
 Ask your agent: *"Generate a context file for this project"*

@@ -1102,7 +1102,7 @@ Install it once, then ask your AI assistant to generate or update the context fi
 git clone https://github.com/juanje/context-generator.git ~/.claude/skills/context-generator
 
 # Install for Cursor
-git clone https://github.com/juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
+git clone https://github.com/juanje/context-generator.git ~/.cursor/skills/context-generator
 ```
 
 Then ask your agent: *"Generate a context file for this project"*
