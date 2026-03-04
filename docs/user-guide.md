@@ -1087,18 +1087,25 @@ ai-code-review:
 
 Enhance AI review quality by providing project-specific context. The AI can give more targeted and relevant feedback when it understands your project's architecture, conventions, and goals.
 
-> **📖 For complete context generator documentation** → see [Context Generator Guide](context-generator.md)
+> **📖 Context Generator Guide** → see [Context Generator Guide](context-generator.md) (the `ai-generate-context` command was removed in v2.5.0 — use the AI agent skill instead)
 
 #### Setup Project Context
 
-#### Recommended: Use the automatic context generator
+#### Recommended: Use the context-generator AI skill
+
+The easiest way to create `.ai_review/project.md` is with the
+[context-generator skill](https://github.com/juanje/context-generator).
+Install it once, then ask your AI assistant to generate or update the context file for any project.
 
 ```bash
-# Generate comprehensive context automatically (requires Git repository)
-ai-generate-context . --output .ai_review/project.md
+# Install for Claude Code
+git clone git@github.com:juanje/context-generator.git ~/.claude/skills/context-generator
+
+# Install for Cursor
+git clone git@github.com:juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
 ```
 
-> **Note**: The context generator analyzes only Git-tracked files. Make sure your project files are committed to Git.
+Then ask your agent: *"Generate a context file for this project"*
 
 **Manual alternative:** Create a context file manually:
 

@@ -124,14 +124,8 @@ ANTHROPIC_VERTEX_PROJECT_ID=my-project ai-code-review --provider gemini-vertex -
 ANTHROPIC_VERTEX_PROJECT_ID=my-project ai-code-review --provider anthropic-vertex --local  # Claude via Vertex AI
 ANTHROPIC_VERTEX_PROJECT_ID=my-project CLOUD_ML_REGION=us-east5 ai-code-review --provider anthropic-vertex --post
 
-# Context Generation (separate tool for creating project context)
-ai-generate-context                                    # Generate .ai_review/context.md
-ai-generate-context --output custom-context.md         # Custom output file
-ai-generate-context --provider ollama                  # Use local AI for generation
-
 # Context7 Integration (enhanced library documentation)
 # Set CONTEXT7_API_KEY environment variable to enable
-ai-generate-context --enable-context7                  # Include Context7 docs
 ai-code-review --local --ai-provider gemini               # Reviews automatically use Context7 if enabled
 ```
 
@@ -400,25 +394,19 @@ team_context_file: ../shared/team-standards.md
 - Common architectural patterns
 - Language-specific best practices
 
-### Context Generator Tool
+### Context Generator Skill
 
-Generates intelligent project documentation for better AI code reviews.
+The `ai-generate-context` command was removed in v2.5.0. Use the standalone
+[context-generator skill](https://github.com/juanje/context-generator) instead.
 
-**Usage**:
 ```bash
-ai-generate-context                              # Creates .ai_review/context.md
-ai-generate-context --enable-context7            # With official library docs
-ai-generate-context --provider ollama            # Use local AI
+# Install for Claude Code
+git clone git@github.com:juanje/context-generator.git ~/.claude/skills/context-generator
+
+# Install for Cursor
+git clone git@github.com:juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
 ```
 
-**Features**:
-- Analyzes project structure, dependencies, and configuration
-- Uses AI to understand project purpose and architecture
-- Generates comprehensive markdown documentation
-- Auto-included in subsequent reviews via `project_context_file`
+Ask your agent: *"Generate a context file for this project"*
 
-**Context7 Integration** (v1.13.0+):
-- Fetches official library documentation from Context7 API
-- Requires `CONTEXT7_API_KEY` environment variable
-- Auto-detects dependencies from project files
-- Enhances review accuracy with authoritative docs
+The skill generates `.ai_review/project.md` — commit this file so CI/CD reviews use it automatically.

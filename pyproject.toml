@@ -3,10 +3,10 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build]
-include = ["src/ai_code_review", "src/context_generator"]
+include = ["src/ai_code_review"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ai_code_review", "src/context_generator"]
+packages = ["src/ai_code_review"]
 
 [project]
 name = "ai-code-review-cli"
@@ -66,8 +66,6 @@ dependencies = [
     "pydantic-settings>=2.10.1",
     "httpx>=0.28.1",
     "GitPython>=3.1.40",
-    "aiofiles>=23.2.0",
-    "defusedxml>=0.7.1",
     "unidiff>=0.7.0",
     "jinja2>=3.1.0,<4.0.0",
     "pyforgejo>=2.0.0",
@@ -75,7 +73,7 @@ dependencies = [
 
 [project.scripts]
 ai-code-review = "ai_code_review.cli:main"
-ai-generate-context = "context_generator.cli:main"
+ai-generate-context = "ai_code_review.deprecated_commands:generate_context_deprecated"
 
 [project.optional-dependencies]
 dev = [
@@ -187,8 +185,7 @@ dev = [
     "pytest-mock>=3.14.1",
     "ruff>=0.14.0",
     "twine>=6.2.0",
-    "types-aiofiles>=24.1.0.20250822",
-    "types-defusedxml>=0.7.0.20250822",
+
     "types-pyyaml>=6.0.12.20250822",
     "types-requests>=2.32.4.20250809",
 ]

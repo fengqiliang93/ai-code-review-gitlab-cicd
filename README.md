@@ -16,6 +16,7 @@ AI-powered code review tool with **3 powerful use cases**:
 - [🔧 Configuration](#-configuration)
 - [⚡ Smart Skip Review](#-smart-skip-review)
 - [For Developers](#for-developers)
+- [📁 Project Context: The Highest-Impact Improvement You Can Make](#-project-context-the-highest-impact-improvement-you-can-make)
 - [🔧 Common Issues](#-common-issues)
 - [📖 Documentation](#-documentation)
 - [🤖 AI Tools Disclaimer](#-ai-tools-disclaimer)
@@ -332,32 +333,53 @@ pip install -e .
 > To install or learn more about `uv`, check here:
 [uv](https://docs.astral.sh/uv)
 
-## 🔧 Common Issues
+## 📁 Project Context: The Highest-Impact Improvement You Can Make
 
-### gRPC Warnings with Google Gemini (only for `ai-generate-context`)
+Adding a `.ai_review/project.md` file to your repository is the single most effective thing
+you can do to improve review quality. Without it, the AI reviewer sees only the diff — it
+doesn't know your architecture, your internal libraries, or the conventions your team follows.
+With it, the quality difference is dramatic.
 
-When using Google Gemini provider, you may see harmless gRPC connection warnings:
+**Three specific problems a context file solves:**
 
-```
-WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
-I0000 00:00:1759934851.372144 Other threads are currently calling into gRPC, skipping fork() handlers
-```
+1. **Stale knowledge** — LLMs have a training cutoff. Without a context file, reviewers suggest
+   outdated library versions, flag current versions as "non-existent", and recommend deprecated
+   APIs. A context file with your actual dependency versions fixes this completely.
 
-**These warnings are harmless and don't affect functionality.** To suppress them:
+2. **Diff-only visibility** — The reviewer sees only the changed lines, not how they connect to
+   the rest of the system. A context file explains your architecture, patterns, and abstractions
+   so the reviewer can judge whether a change fits or conflicts with the codebase.
+
+3. **Internal/proprietary knowledge** — Your internal libraries, custom frameworks, and team
+   conventions are unknown to any LLM. Without documentation, the reviewer will make wrong
+   assumptions about them. The context file tells it what's internal and how it works.
+
+**How to create one:** Use the
+[context-generator skill](https://github.com/juanje/context-generator) — a standalone AI
+agent skill for Claude Code and Cursor that generates and maintains `.ai_review/project.md`
+automatically. Install it once and ask your assistant to generate the file:
 
 ```bash
-# Suppress warnings by redirecting stderr
-ai-generate-context . 2>/dev/null
+# Install for Claude Code
+git clone git@github.com:juanje/context-generator.git ~/.claude/skills/context-generator
 
-# Or use alternative provider (no warnings)
-ai-generate-context . --provider ollama
+# Install for Cursor
+git clone git@github.com:juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
 ```
+
+Then: *"Generate a context file for this project"*
+
+Commit `.ai_review/project.md` to your repository. The CI/CD review job picks it up
+automatically on every MR/PR — no extra configuration needed.
+
+---
+
+## 🔧 Common Issues
 
 ## 📖 Documentation
 
 - **[User Guide](docs/user-guide.md)** - Complete usage, configuration, and troubleshooting
-- **[Context Generator Guide](docs/context-generator.md)** - AI context generation for better reviews (requires Git repository)
-- **[Context7 Integration Guide](docs/context7-integration.md)** - Enhanced reviews with official library documentation (optional)
+- **[Context Generator Guide](docs/context-generator.md)** - How to create context files for better reviews
 - **[Developer Guide](docs/developer-guide.md)** - Development setup, architecture, and contributing
 
 ## 🤖 AI Tools Disclaimer
