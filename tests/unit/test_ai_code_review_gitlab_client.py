@@ -266,7 +266,15 @@ class TestGitLabClient:
         }
         mock_mr.changes.return_value = {"changes": [mock_change]}
 
-        with patch("gitlab.Gitlab") as mock_gitlab_class:
+        with (
+            patch("gitlab.Gitlab") as mock_gitlab_class,
+            # Prevent the real HTTP call to `{web_url}.diff` that adds ~300ms of
+            # network latency per test run. The API fallback (mock_mr.changes) is
+            # already mocked above and produces the expected diffs.
+            patch.object(
+                client, "_fetch_diff_via_http", new=AsyncMock(return_value=None)
+            ),
+        ):
             mock_client = MagicMock()
             mock_gitlab_class.return_value = mock_client
             mock_client.projects.get.return_value = mock_project
@@ -501,7 +509,15 @@ class TestGitLabClient:
         }
         mock_mr.changes.return_value = {"changes": [mock_change]}
 
-        with patch("gitlab.Gitlab") as mock_gitlab_class:
+        with (
+            patch("gitlab.Gitlab") as mock_gitlab_class,
+            # Prevent the real HTTP call to `{web_url}.diff` that adds ~500ms of
+            # network latency per test run. The API fallback (mock_mr.changes) is
+            # already mocked above and produces the expected large diff.
+            patch.object(
+                client, "_fetch_diff_via_http", new=AsyncMock(return_value=None)
+            ),
+        ):
             mock_client = MagicMock()
             mock_gitlab_class.return_value = mock_client
             mock_client.projects.get.return_value = mock_project
