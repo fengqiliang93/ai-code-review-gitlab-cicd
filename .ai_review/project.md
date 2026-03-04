@@ -2,118 +2,135 @@
 
 ## Project Overview
 
-**Purpose:** An AI-powered code review tool that analyzes local Git changes and remote pull/merge requests.
-**Type:** CLI tool
+**Purpose:** An AI-powered code review tool that analyzes local Git changes and remote pull/merge requests across GitLab, GitHub, and Forgejo.
+**Type:** CLI tool (v2.5.0)
 **Domain:** Developer Tools & Code Analysis
-**Key Dependencies:** `click` (CLI framework), `langchain` (LLM interaction), `python-gitlab`/`pygithub` (VCS APIs)
+**Key Dependencies:** `click` (CLI), `langchain` (LLM chains), `python-gitlab`/`pygithub`/`pyforgejo` (platform APIs), `httpx` (HTTP)
 
 ## Technology Stack
 
 ### Core Technologies
-- **Primary Language:** Python
-- **Framework/Runtime:** Asynchronous Command-Line Interface (CLI)
-- **Architecture Pattern:** Asynchronous, src-based layout
+- **Primary Language:** Python 3.12+
+- **Framework/Runtime:** Asynchronous CLI with `click` + `asyncio`
+- **Architecture Pattern:** src-based layout, Template Method for platform clients
 
-### Key Dependencies (for Context7 & API Understanding)
-- **langchain>=1.0.0** - Core dependency for building applications with Large Language Models (LLMs). Used for chains, model integrations, prompt management, and **structured output** (`with_structured_output()`) across multiple AI providers (Gemini, OpenAI, Anthropic, Ollama). Now using stable v1 API with langchain_core modules.
-- **jinja2>=3.1.0** - Template engine for rendering structured `CodeReview` Pydantic models to platform-specific markdown formats (GitLab/GitHub with collapsible sections, Local terminal-friendly).
-- **click>=8.1.0** - Command-Line Interface framework. Defines CLI structure with `@click.command()` and `@click.option()` decorators.
-- **httpx>=0.28.1** - Primary HTTP client library for both synchronous and asynchronous requests. Used for health checks, remote file fetching, SSL certificate downloads, and complete diff downloads.
-- **unidiff>=0.7.0** - Unified diff parser for robust diff parsing. Handles binary file detection via content patterns and supports various diff format variations.
-- **python-gitlab>=7.0.0** & **pygithub>=2.1.0** - Platform-specific API libraries for GitLab and GitHub integration. Handle authentication, MR/PR data fetching, and comment posting.
-- **pydantic>=2.12.0** - Data validation and settings management. Used for configuration models, API data structures, and type enforcement throughout the application.
-- **structlog>=23.2.0** - Structured logging framework. Provides consistent, context-rich logging with proper sensitive data handling.
-- **aiofiles>=23.2.0** - Asynchronous file I/O operations for non-blocking file access in async contexts.
+### Versions (current as of 2026-03-04)
 
-### Development Tools & CI/CD
-- **Testing:** `pytest>=9.0.0` with `pytest-asyncio` for testing asynchronous code and `pytest-cov` for coverage reporting.
-- **Code Quality:** `ruff>=0.14.0` for linting and formatting, and `mypy>=1.19.0` for static type checking.
-- **Build/Package:** Modern Python packaging using `uv` and `pyproject.toml`. It uses `uv.lock` to lock the versions.
-- **CI/CD:** GitLab CI/CD, configured via `.gitlab-ci.yml`.
+**LLM / Chain Framework:**
+- **langchain>=1.0.0,<3.0.0** - LLM chains via `langchain_core` + provider packages. Uses `with_structured_output(CodeReview)` for typed responses.
+- **langchain-google-genai>=4.0.0,<5.0.0** - Gemini Direct API + Vertex AI (`vertexai=True` parameter)
+- **langchain-google-vertexai>=3.0.0,<4.0.0** - Required transitive dependency for Vertex AI auth
+- **langchain-anthropic>=1.0.0,<2.0.0** - Claude Direct API + `ChatAnthropicVertex` for Vertex AI
+- **langchain-openai>=0.3.0,<1.0.0** - OpenAI GPT-5.x integration
+- **langchain-ollama>=1.0.0,<2.0.0** - Ollama local models
+- **anthropic>=0.40.0,<1.0.0** - Required for `ChatAnthropicVertex`
+
+**Platform APIs:**
+- **python-gitlab>=7.0.0** - GitLab MR integration
+- **pygithub>=2.1.0** - GitHub PR integration
+- **pyforgejo>=2.0.0** - Forgejo PR integration (async API via `AsyncPyforgejoApi`)
+
+**Core Libraries:**
+- **httpx>=0.28.1** - All HTTP (sync + async). Chosen over aiohttp for new code.
+- **pydantic>=2.12.0,<3.0.0** + **pydantic-settings>=2.10.1** - Config, validation, structured output models
+- **jinja2>=3.1.0,<4.0.0** - Template rendering for review output (platform-specific `.j2` templates)
+- **unidiff>=0.7.0** - Diff parsing with binary detection
+- **click>=8.1.0** - CLI framework
+- **structlog>=23.2.0** - Structured logging
+- **aiofiles>=23.2.0** - Async file I/O
+- **defusedxml>=0.7.1** - Safe XML parsing
+- **ollama>=0.2.0** - Ollama client library
+
+**Vertex AI Dependencies:**
+- **protobuf>=6.0.0** + **grpcio>=1.75.0** - Required for GCP/Vertex AI communication
+
+### AI/LLM Default Models
+- **Main review:** Gemini `gemini-3.1-pro-preview` | OpenAI `gpt-5-mini` | Anthropic `claude-sonnet-4-5` | Ollama `qwen2.5-coder:14b`
+- **Synthesis (fast):** Gemini `gemini-3-flash-preview` | OpenAI `gpt-5-nano` | Anthropic `claude-haiku-4-5` | Ollama `qwen2.5-coder:14b`
+- **Vertex AI main:** Gemini `gemini-3.1-pro-preview` | Anthropic `claude-sonnet-4@20250514`
+- **Vertex AI synthesis:** Gemini `gemini-2.5-flash` | Anthropic `claude-3-5-haiku@20241022`
+
+### Dev Tools
+- **Testing:** pytest >=9.0.0 with pytest-asyncio (75% coverage required)
+- **Code Quality:** ruff >=0.14.0 (lint + format), mypy >=1.19.0 (strict mode)
+- **Build/Package:** `uv` + `pyproject.toml` + `uv.lock`
+- **CI/CD:** GitLab CI/CD (`.gitlab-ci.yml`)
 
 ## Architecture & Code Organization
 
 ### Project Organization
 ```
 src/ai_code_review/
-├── cli.py                  # Main entry point
+├── cli.py                      # Main entry point
 ├── core/
-│   ├── review_engine.py    # Orchestration logic
-│   ├── gitlab_client.py    # GitLab API integration
-│   ├── github_client.py    # GitHub API integration
-│   └── local_git_client.py # Direct Git analysis
+│   ├── base_platform_client.py # Template Method base (dry-run, caching, diff parsing)
+│   ├── review_engine.py        # Central orchestrator (two-phase review)
+│   ├── gitlab_client.py        # GitLab MR integration
+│   ├── github_client.py        # GitHub PR integration
+│   ├── forgejo_client.py       # Forgejo PR integration (pyforgejo async API)
+│   └── local_git_client.py     # Direct Git diff analysis
 ├── models/
-│   ├── config.py           # Configuration (CRITICAL)
-│   ├── platform.py         # Platform data models
-│   └── review.py           # Review result models (Pydantic schemas for structured output)
+│   ├── config.py               # CRITICAL: layered config system
+│   ├── settings_sources.py     # YAML config file loader
+│   ├── platform.py             # Platform data models (PullRequestData, etc.)
+│   └── review.py               # Structured output models (CodeReview, FileReview)
 ├── providers/
-│   ├── base.py             # AI provider interface
-│   ├── anthropic.py        # Claude Direct API integration
-│   ├── anthropic_vertex.py # Claude via Google Vertex AI (recommended for GCP users)
-│   ├── gemini.py           # Gemini Direct API integration
-│   ├── gemini_vertex.py    # Gemini via Google Vertex AI (recommended for GCP users)
-│   ├── openai.py           # OpenAI GPT-5.x integration
-│   └── ollama.py           # Ollama integration
+│   ├── base.py                 # AI provider interface
+│   ├── anthropic.py            # Claude Direct API
+│   ├── anthropic_vertex.py     # Claude via Vertex AI
+│   ├── gemini.py               # Gemini Direct API
+│   ├── gemini_vertex.py        # Gemini via Vertex AI
+│   ├── openai.py               # OpenAI GPT-5.x
+│   └── ollama.py               # Ollama local models
 └── utils/
-    ├── prompts.py          # LangChain prompt templates (structured output, CoT reasoning)
-    ├── templates.py        # Jinja2 template engine and filters
-    ├── review_templates/   # Jinja2 markdown templates
-    │   ├── local_review.md.j2   # Terminal-friendly format
-    │   └── remote_review.md.j2  # GitLab/GitHub with <details> sections
-    ├── constants.py        # Constants and defaults
-    └── exceptions.py       # Custom exceptions
+    ├── prompts.py              # LLM prompt templates + chain construction
+    ├── templates.py            # Jinja2 environment + custom filters
+    ├── review_templates/*.j2   # Platform-specific markdown templates
+    ├── constants.py            # Constants and defaults
+    ├── exceptions.py           # Custom exceptions
+    ├── platform_exceptions.py  # Platform-specific exception hierarchy
+    └── validation.py           # Sensitive data sanitization
 
-tests/
-├── unit/                   # Component unit tests
-└── integration/            # End-to-end tests
+src/context_generator/          # Separate tool for project context generation
+├── cli.py                      # Entry point (ai-generate-context command)
+├── core/                       # Context building, LLM analysis, fact extraction
+├── sections/                   # Section generators (overview, tech_stack, etc.)
+├── providers/                  # Context7, CI docs providers
+└── templates/                  # Jinja2 template engine for context output
 ```
 
 ### Architecture Patterns
-**Code Organization:** Layered Architecture. The application is structured into distinct layers: a Command Line Interface (`cli.py`) for user interaction, a `core` layer (`review_engine.py`) for orchestrating business logic, a `providers` layer for interacting with external AI and platform APIs, and a `models` layer (`config.py`) for data structures and configuration.
-**Key Components:**
-- **`ReviewEngine`:** The central orchestrator in `src/ai_code_review/core/review_engine.py`. It initializes platform clients (e.g., GitLab, GitHub) and AI providers based on the configuration, and manages the end-to-end process of fetching code, generating a review, and posting it.
-- **Pydantic Models:** Used extensively in `src/ai_code_review/models/config.py` and `src/context_generator/models.py`. `pydantic.BaseSettings` is used for application configuration, providing type validation and loading from environment variables. `pydantic.BaseModel` is used for data structures throughout the application.
-- **Provider Abstraction:** The system uses a factory pattern (`_create_platform_client`, `_create_ai_provider` in `ReviewEngine`) and interfaces (`PlatformClientInterface`, `BaseAIProvider`) to decouple the core logic from specific implementations of AI services (Gemini, OpenAI, Anthropic, Ollama, Vertex AI) and code platforms (GitLab, GitHub).
-- **Entry Points:** The application is a command-line tool. The main entry point is defined in `src/ai_code_review/cli.py` using the `click` library. It parses arguments, loads the `Config` object, and instantiates and runs the `ReviewEngine`.
+**Layered Architecture** with distinct layers: CLI (`cli.py`) → Core orchestration (`review_engine.py`) → Platform clients / AI providers → Models.
+
+**Key Patterns:**
+- **Template Method** (`BasePlatformClient`): Public methods handle dry-run, caching, content limits. Subclasses implement `_impl` methods for API calls only. All 4 platforms (GitLab, GitHub, Forgejo, Local) inherit this base.
+- **Factory Pattern** (`ReviewEngine`): `_create_platform_client()` and `_create_ai_provider()` for dependency injection based on config.
+- **Structured Output** (v2.0+): `llm.with_structured_output(CodeReview)` for type-safe LLM responses. Fallback to `StrOutputParser` for models without support.
+- **Platform Exception Hierarchy**: `PlatformAPIError` → `GitLabAPIError` / `GitHubAPIError` / `ForgejoAPIError` / `GitLocalError` in `utils/platform_exceptions.py`.
 
 ### Important Files for Review Context
-- **`src/ai_code_review/cli.py`** - Main entry point. Processes user inputs, loads configuration, and invokes `ReviewEngine`. Review exit code handling for different error types.
-- **`src/ai_code_review/models/config.py`** - **CRITICAL FILE**. Defines all application settings using Pydantic with layered configuration system. Changes here affect every component. Reviewers must verify:
-  - Interdependent fields use None + getter pattern (never `default_factory`)
-  - Field validators don't break config priority (CLI > Env > File > Defaults)
-  - New settings have proper type hints and validation
-  - Environment variable mapping works via `BaseSettings`
-- **`src/ai_code_review/core/review_engine.py`** - Primary orchestration logic. Contains:
-  - Two-phase review system (synthesis + main review)
-  - Platform client and AI provider factory methods
-  - Context loading hierarchy (team > project > commits)
-  - Adaptive context window sizing
-  - Skip review logic
-  Changes here directly impact core review functionality.
-- **`src/ai_code_review/utils/prompts.py`** - LangChain prompt templates and chain construction. **v2.0+ uses structured output** with `llm.with_structured_output(CodeReview)` - no format instructions in prompts. Includes Chain-of-Thought (CoT) reasoning, synthesis chain for comment preprocessing, and fallback to `StrOutputParser` for non-structured models. Critical for review quality.
-- **`src/ai_code_review/utils/templates.py`** - Jinja2 template engine for rendering structured `CodeReview` objects to markdown. Cached environment with custom filters (`severity_emoji`, `risk_emoji`). Uses `PackageLoader` for robust distribution.
-- **`src/ai_code_review/utils/review_templates/*.j2`** - Platform-specific Jinja2 templates. `remote_review.md.j2` for GitLab/GitHub (collapsible sections), `local_review.md.j2` for terminal (simple format). Packaged via `force-include` in `pyproject.toml`.
-- **`src/ai_code_review/models/platform.py`** - Platform data models including `PullRequestData`, `Review`, `ReviewComment`. Extended in v1.15.0 for comment synthesis support.
-- **`src/ai_code_review/models/review.py`** - Pydantic models for structured LLM output: `CodeReview`, `FileReview`, `ReviewComment`, `ReviewSummary`. **Critical for v2.0 structured output**. Fields have detailed `description` for LLM guidance. `ReviewResult.to_markdown()` uses Jinja2 templates.
-- **`src/ai_code_review/providers/base.py`** - Base provider interface. All AI providers must implement this. Includes adaptive context window methods.
-- **AI Providers**:
-  - `src/ai_code_review/providers/anthropic.py` - Claude Direct API integration. Uses lightweight health checks (API key validation only).
-  - `src/ai_code_review/providers/anthropic_vertex.py` - **Claude via Google Vertex AI** (recommended for GCP users). Requires `vertex_project_id` and GCP authentication. Uses actual API calls for health checks.
-  - `src/ai_code_review/providers/gemini.py` - Gemini Direct API integration. Uses lightweight health checks (API key validation only).
-  - `src/ai_code_review/providers/gemini_vertex.py` - **Gemini via Google Vertex AI** (recommended for GCP users). Requires `vertex_project_id` and GCP authentication. Uses actual API calls for health checks.
-  - `src/ai_code_review/providers/ollama.py` - Ollama integration. Uses HTTP connectivity checks for health validation.
-  All implement `BaseAIProvider` interface with provider-specific authentication and health check strategies.
-- **Platform Clients**:
-  - `src/ai_code_review/core/gitlab_client.py` - GitLab API integration via `python-gitlab`. Includes complete diff fetching via HTTP `.diff` endpoints using `unidiff` library.
-  - `src/ai_code_review/core/github_client.py` - GitHub API integration via `PyGithub`. Includes complete diff fetching with GitHub.com vs Enterprise support using `unidiff` library.
-  - `src/ai_code_review/core/local_git_client.py` - Direct Git diff analysis without platform APIs. Filters excluded patterns before reading diff content.
-  All implement `PlatformClientInterface` and support comment/review fetching (v1.15.0+)
+- **`src/ai_code_review/models/config.py`** - **CRITICAL FILE**. Defines all settings using Pydantic `BaseSettings` with layered config. Reviewers must verify: interdependent fields use `@field_validator(mode="before")` with `validate_default=True`; validators don't break config priority (CLI > Env > File > Defaults); new settings have proper type hints.
+- **`src/ai_code_review/core/review_engine.py`** - Central orchestrator. Two-phase review (synthesis + main), factory methods, context loading hierarchy (team > project > commits), adaptive context sizing, skip logic.
+- **`src/ai_code_review/core/base_platform_client.py`** - Template Method base class for all platform clients. Handles dry-run mode, caching (`_authenticated_username`), content limits, HTTP diff fetching, `unidiff` parsing. All cross-cutting concerns live here — subclasses only implement `_impl` methods.
+- **`src/ai_code_review/utils/prompts.py`** - LangChain prompt templates and chain construction. v2.0+ uses `llm.with_structured_output(CodeReview)` — no format instructions in prompts. Includes CoT reasoning, synthesis chain, fallback to `StrOutputParser`.
+- **`src/ai_code_review/models/review.py`** - Pydantic models for structured LLM output: `CodeReview`, `FileReview`, `ReviewComment`. Fields have `description` for LLM guidance. `ReviewResult.to_markdown()` uses Jinja2 templates.
+- **`src/ai_code_review/utils/platform_exceptions.py`** - Platform exception hierarchy: `PlatformAPIError` base → `GitLabAPIError`, `GitHubAPIError`, `ForgejoAPIError`, `GitLocalError`. Used for exit code mapping.
+- **Platform Clients** (all extend `BasePlatformClient`):
+  - `core/gitlab_client.py` - GitLab via `python-gitlab`. SSL context support.
+  - `core/github_client.py` - GitHub via `PyGithub`. GitHub.com + Enterprise support.
+  - `core/forgejo_client.py` - Forgejo via `pyforgejo` (`AsyncPyforgejoApi`). Defensive coding for optional API fields. Fallback to `forgejo-actions` username for CI tokens.
+  - `core/local_git_client.py` - Direct Git diff analysis without platform APIs.
+- **AI Providers** (all extend `BaseAIProvider`):
+  - Direct API: `anthropic.py`, `gemini.py`, `openai.py` — lightweight health checks (API key validation only)
+  - Vertex AI: `anthropic_vertex.py`, `gemini_vertex.py` — actual API calls for health checks (GCP auth complexity)
+  - Local: `ollama.py` — HTTP connectivity checks
 
 ### Development Conventions
-- **Naming:** Classes use `PascalCase` (e.g., `ReviewEngine`, `ContextResult`). Functions, methods, and variables use `snake_case` (e.g., `_resolve_project_params`). Internal helper functions are prefixed with a single underscore (`_get_enum_value`). Constants are `UPPER_SNAKE_CASE` (e.g., `AUTO_BIG_DIFFS_THRESHOLD_CHARS`).
-- **Module Structure:** The project follows a `src` layout. Code is organized into feature-based packages (`ai_code_review`, `context_generator`). Within these, modules are separated by responsibility (`core`, `models`, `providers`, `utils`), promoting a clear separation of concerns.
-- **Configuration:** Configuration is centralized in `src/ai_code_review/models/config.py` using `pydantic_settings.BaseSettings` with a custom `settings_customise_sources` implementation. Priority order: CLI args > Environment variables > .env file > YAML config file > field defaults. The `ConfigFileSettingsSource` in `models/settings_sources.py` handles YAML config loading.
-- **Testing:** The `tests/` directory is structured with separate `unit/` and `integration/` subdirectories, indicating a clear distinction between testing components in isolation and testing their interactions. The presence of `conftest.py` implies the use of `pytest` and its fixture system.
+- **Naming:** `PascalCase` classes, `snake_case` functions, `_prefix` for internal helpers, `UPPER_SNAKE_CASE` constants.
+- **Module Structure:** `src` layout with two packages: `ai_code_review` (main tool) and `context_generator` (context generation tool). Within each: `core/`, `models/`, `providers/`, `utils/`.
+- **Configuration:** Centralized in `models/config.py` via `pydantic_settings.BaseSettings`. Priority: CLI > Env > .env > YAML config > defaults. Custom `ConfigFileSettingsSource` in `models/settings_sources.py`.
+- **Platform Clients:** All extend `BasePlatformClient` (Template Method). Public methods handle dry-run/caching, `_impl` methods do API work. Mock methods (`_get_mock_state`, `_format_mock_pr_url`) overridden per platform.
+- **Testing:** `tests/unit/` + `tests/integration/`. 75% coverage minimum. `conftest.py` fixtures. `@pytest.mark.asyncio` (auto mode).
 
 ## Code Review Focus Areas
 
@@ -133,11 +150,11 @@ tests/
 
 - **[Configuration Layer System]** - The project uses a strict layered config system: CLI > Env > File > Defaults. When reviewing changes to `models/config.py`:
   - **Never approve `default_factory` usage with field references** - this breaks the layered system
-  - Verify interdependent fields use the None + getter pattern (like `ai_model` → `get_ai_model()`)
-  - Ensure all code uses getter methods (`get_ai_model()`) not direct field access
+  - `ai_model` and `synthesis_model` use `@field_validator(mode="before")` with `validate_default=True` to resolve `None` → provider-specific defaults. `config.ai_model` is NEVER `None` after init — direct access is correct.
+  - `platform_provider` also uses `@field_validator(mode="before")` for auto-detection (Forgejo/GitLab/GitHub from env vars or tokens)
   - Check that field validators don't reference other fields that haven't been initialized yet
   - Test with `Config(ai_provider=X)` to ensure defaults resolve correctly
-  - **IMPORTANT**: `ai_model` and `synthesis_model` use `@field_validator(mode="before")` with `validate_default=True` to automatically resolve `None`/empty values to provider-specific defaults. This means `config.ai_model` is NEVER `None` after initialization - direct field access is safe and correct. DO NOT suggest using a getter method like `get_ai_model()` (which doesn't exist) - this is a common false positive from AI reviews.
+  - **DO NOT suggest `get_ai_model()` getter** — this method doesn't exist. The validator pattern handles resolution.
 
 - **[HTTP Client Consistency]** - The project standardizes on `httpx` for HTTP operations:
   - `httpx` is used for both sync and async HTTP requests throughout the codebase
@@ -152,21 +169,20 @@ tests/
   - Check that `ClientSession` objects are managed in async context managers
   - Ensure platform-specific API calls follow provider patterns (GitLab uses `python-gitlab`, GitHub uses `PyGithub`)
 
-- **[Platform Client Template Method Pattern]** - All platform clients use Template Method pattern for separation of concerns:
-  - **Public methods** (in `BasePlatformClient`): Handle dry-run, caching, and call `_impl` methods
+- **[Platform Client Template Method Pattern]** - All 4 platform clients (GitLab, GitHub, Forgejo, Local) extend `BasePlatformClient`:
+  - **Public methods** (in `BasePlatformClient`): Handle dry-run, caching, content limits, HTTP diff fetching
   - **Implementation methods** (in subclasses): Named with `_impl` suffix, only return values, no state management
-  - **Key operations**: `get_authenticated_username()`, `get_pull_request_data()`, `post_review()`
-  - **Caching example**: Base class line 220 sets `self._authenticated_username = await self._get_authenticated_username_impl()`
+  - **Base also provides**: `_fetch_diff_via_http()`, `_convert_patchset_to_diffs()`, `_apply_content_limits()`, mock data generation
+  - **Mock overrides**: Subclasses customize `_get_mock_state()`, `_format_mock_pr_url()`, `_format_mock_comment_url()` for dry-run
   - **Review guidance**:
-    - ❌ Don't suggest adding caching in `_impl` methods - base class handles it
-    - ❌ Don't suggest logging is "spammy" - methods are cached, only called once per instance
+    - ❌ Don't suggest caching/dry-run in `_impl` methods — base class handles it
+    - ❌ Don't suggest logging is "spammy" — methods are cached, called once per instance
     - ✅ Verify `_impl` methods only interact with platform APIs and return values
-    - ✅ Test assertions on cached attributes (like `_authenticated_username`) are correct
-  - **Pattern consistency**: All platform operations follow this pattern - changes to one should consider impact on others
+    - ✅ New platforms must implement all abstract `_impl` methods + `get_platform_name()` + `format_project_url()`
 
 - **[Provider Abstraction and Factory Pattern]** - The `ReviewEngine` uses factory methods for dependency injection:
-  - Verify new providers implement `PlatformClientInterface` or `BaseAIProvider`
-  - Check factory logic in `_create_platform_client()` and `_create_ai_provider()`
+  - Verify new providers implement `BasePlatformClient` (not raw `PlatformClientInterface`) or `BaseAIProvider`
+  - Check factory logic in `_create_platform_client()` (supports: gitlab, github, forgejo, local) and `_create_ai_provider()` (supports: gemini, gemini-vertex, anthropic, anthropic-vertex, openai, ollama)
   - Ensure provider-specific logic stays in provider classes, not in `ReviewEngine`
   - Review model override support (e.g., `_create_ai_provider(model_override="...")` for synthesis)
 
@@ -209,11 +225,11 @@ tests/
 
 - **[Custom Exception Handling and Exit Codes]** - Exceptions map to specific exit codes:
   - `ReviewSkippedError` → exit 0 (intentional skip, not an error)
-  - `PlatformAPIError` → exit 1 (API failure)
+  - `PlatformAPIError` → exit 1 (base for all platform errors: `GitLabAPIError`, `GitHubAPIError`, `ForgejoAPIError`, `GitLocalError`)
   - `AIProviderError` → exit 1 (LLM failure)
-  - Review that exceptions are raised in correct business logic (not in platform clients)
+  - Platform exceptions now in `utils/platform_exceptions.py` (not in individual client files)
+  - Sensitive data sanitized in error messages via `utils/validation.py` (`sanitize_validation_error()`)
   - Ensure exceptions are caught in `cli.py` and converted to appropriate exit codes
-  - Verify error messages are user-friendly and actionable
 
 ### Secondary Review Areas
 
@@ -239,9 +255,13 @@ tests/
   - Ensure context window sizes are appropriate per model
   - Review token estimation calculations (chars to tokens ratio)
 
-- **[Skip Review Logic]** - Multiple skip conditions:
+- **[Skip Review Logic]** - Multiple skip conditions in `SkipReviewConfig`:
   - Keyword matching in title/description (`[skip ai-review]`, etc.)
-  - Bot author detection (renovate, dependabot, etc.)
+  - Bot author detection (renovate, dependabot, `forgejo-actions`, etc.)
+  - Regex patterns for dependency updates, version bumps, auto-generated changes
+  - Draft PR/MR detection
+  - Documentation-only changes (opt-in via `skip_documentation_only`)
+  - All skip reasons return exit code 0
 
 ### Review Anti-Patterns (Do NOT Recommend)
 
@@ -265,10 +285,6 @@ tests/
   - Examples: `thinking_budget=512` (empirically optimized), `temperature=0.0` (determinism preferred)
   - **When it's wrong**: If the value is the result of empirical testing or has a strong technical rationale
   - **When it's valid**: If the value is arbitrary or should vary by deployment environment
-  - Dependency update patterns (regex matching)
-  - Documentation-only changes (file extension/path checks)
-  - Draft PR/MR detection
-  - Review that all skip reasons return proper exit code 0
 
 - **❌ Adding `| e` (HTML escape filter) to Jinja2 template variables**:
   - **Why it's wrong**: The `| e` filter converts quotes to HTML entities (e.g., `'` → `&#39;`), breaking markdown readability
@@ -278,20 +294,18 @@ tests/
   - **Documentation**: See security note in `src/ai_code_review/utils/templates.py` and comment block in `.j2` templates
 
 - **❌ Suggesting caching, dry-run logic, or state management in platform client `_impl` methods**:
-  - **Why it's wrong**: The Template Method pattern puts all cross-cutting concerns (caching, dry-run, state) in `BasePlatformClient`
-  - **What happens if added**: Duplicate logic, broken pattern, inconsistent behavior across platforms
-  - **Pattern**: Public methods (e.g., `get_authenticated_username()`) handle caching/dry-run and call `_impl` methods
-  - **Correct solution**: `_impl` methods should only interact with platform APIs and return values
-  - **Example**: `_authenticated_username` is cached by base class (line 220: `self._authenticated_username = await self._get_authenticated_username_impl()`), not by the implementation
-  - **Logging concerns**: INFO logs in `_impl` methods are not "spammy" - base class caching ensures they only execute once per instance
-  - **Test assertions**: Checking `client._authenticated_username` in tests is correct - base class sets this attribute
+  - **Why it's wrong**: `BasePlatformClient` in `core/base_platform_client.py` handles all cross-cutting concerns
+  - **What happens if added**: Duplicate logic, broken pattern, inconsistent behavior across 4 platforms
+  - **Pattern**: Public methods handle caching/dry-run/content-limits and call `_impl` methods
+  - **Correct solution**: `_impl` methods only interact with platform APIs and return values
+  - **Base also provides**: `_fetch_diff_via_http()`, `_convert_patchset_to_diffs()`, `_apply_content_limits()`, mock data for dry-run
+  - **Mock customization**: Subclasses override `_get_mock_state()`, `_format_mock_pr_url()`, `_format_mock_comment_url()`
 
 - **❌ Suggesting to use `config.get_ai_model()` or similar getter methods for `ai_model`**:
   - **Why it's wrong**: The method `get_ai_model()` does NOT exist - `ai_model` uses `@field_validator(mode="before")` with `validate_default=True` to automatically resolve None/empty values
   - **What happens**: The validator runs during initialization and converts `None` to the provider's default model (e.g., `gemini-3.1-pro-preview` for Gemini)
   - **Result**: `config.ai_model` is NEVER `None` after Config initialization - direct field access is safe and correct
-  - **Pattern applies to**: Both `ai_model` and `synthesis_model` fields
-  - **Implementation**: See `models/config.py` lines 555-578 (`set_ai_model` validator) and line 285-290 (field definition with `validate_default=True`)
+  - **Pattern applies to**: `ai_model`, `synthesis_model`, and `platform_provider` fields
   - **Common false positive**: AI reviews often suggest using non-existent getter methods when they see `config.ai_model` - this is incorrect
 
 - **❌ Suggesting to use `ChatVertexAI` from `langchain-google-vertexai` instead of `ChatGoogleGenerativeAI` with `vertexai=True`**:
@@ -307,8 +321,8 @@ tests/
 *   **❌ Using `default_factory` with field references** (commit `8fbf91b`):
     *   **Problem**: `default_factory` executes at field definition, not instance creation
     *   **Impact**: Breaks layered config - provider/model mismatches
-    *   **Solution**: Use `None` default + getter method pattern
-    *   **Example**: `ai_model: str | None = None` with `def get_ai_model(self) -> str`
+    *   **Solution**: Use `@field_validator(mode="before")` with `validate_default=True` to resolve defaults during init
+    *   **Example**: `ai_model: str = Field(default=None, validate_default=True)` — validator resolves `None` to provider-specific default. Direct `config.ai_model` access is correct after init.
 
 *   **❌ Manual config file loading or custom layering logic**:
     *   **Problem**: The project uses Pydantic Settings' native `settings_customise_sources` for config priority
@@ -431,9 +445,9 @@ tests/
 - ✅ Timeouts: `AsyncClient(timeout=httpx.Timeout(seconds))`
 
 **Example locations**:
+- `src/ai_code_review/core/base_platform_client.py`: `_fetch_diff_via_http()` — all platforms use this for HTTP diff downloads via `httpx.AsyncClient`
 - `src/ai_code_review/providers/ollama.py`: Health checks using `httpx.get()` and `httpx.AsyncClient()`
-- `src/ai_code_review/core/github_client.py`: Complete diff downloads with `httpx.AsyncClient`
-- `src/ai_code_review/core/gitlab_client.py`: Complete diff downloads with SSL context support
+- `src/ai_code_review/core/gitlab_client.py`: SSL context support via `httpx.AsyncClient(verify=ssl_context)`
 
 **Legacy Exception**:
 - `src/ai_code_review/utils/ssl_utils.py`: SSL certificate downloads using `aiohttp` (legacy code, not migrated due to specific error handling dependencies)
@@ -452,20 +466,23 @@ ai_model: str = Field(
 )
 ```
 
-✅ **Use None + getter pattern**:
+✅ **Use `@field_validator(mode="before")` with `validate_default=True`** (v2.1.0+):
 ```python
-# CORRECT - resolves at access time
-ai_model: str | None = Field(default=None)
+# CORRECT - resolves during init, respects CLI/env overrides
+ai_model: str = Field(default=None, validate_default=True)
 
-def get_ai_model(self) -> str:
-    if self.ai_model:
-        return self.ai_model
-    return get_default_model_for_provider(self.ai_provider)
+@field_validator("ai_model", mode="before")
+@classmethod
+def set_ai_model(cls, v: str | None, info: ValidationInfo) -> str:
+    if v:
+        return v
+    provider = info.data.get("ai_provider", DEFAULT_AI_PROVIDER)
+    return _DEFAULT_MODELS.get(provider, "gemini-3.1-pro-preview")
 ```
 
-**Why**: `default_factory` executes at field definition time, NOT at instance creation. It cannot access other field values dynamically.
+**Why**: `default_factory` executes at field definition time, NOT at instance creation. The `field_validator` pattern runs during model init and can access already-validated fields via `info.data`.
 
-**Application**: All code must use `config.get_ai_model()` instead of `config.ai_model` to respect the computed default.
+**Application**: Direct `config.ai_model` access is correct — the field is never `None` after init. No getter method exists or is needed.
 
 ### Review Context System (v1.15.0+)
 
@@ -510,13 +527,13 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Multiple AI providers**: Enables fallback when one service is unavailable
 - **Adaptive context windows**: Automatically adjusts based on diff size (see `get_adaptive_context_size()`)
 - **Blocking I/O at startup**: Acceptable for initialization operations (config loading, health checks)
-- **Model selection**: Gemini 3 Pro Preview (v2.0+) for main reviews, Gemini 3 Flash Preview for synthesis. OpenAI uses gpt-5-mini (balanced quality/cost, 1M context) / gpt-5-nano (ultra-cheap synthesis). Anthropic uses Claude Sonnet 4.5 / Haiku 4.5. Ollama uses qwen2.5-coder:14b (same for main and synthesis to avoid loading two models)
+- **Model selection**: Gemini 3.1 Pro Preview (v2.5.0+) for main reviews, Gemini 3 Flash Preview for synthesis. OpenAI uses gpt-5-mini (balanced quality/cost, 1M context) / gpt-5-nano (ultra-cheap synthesis). Anthropic uses Claude Sonnet 4.5 / Haiku 4.5. Vertex AI uses specific versions: `claude-sonnet-4@20250514` / `claude-3-5-haiku@20241022`. Ollama uses qwen2.5-coder:14b (same for main and synthesis to avoid loading two models)
 - **Temperature**: Default `0.0` (v2.0+) for deterministic reviews. Lower variability prioritized over exploration
 - **Gemini Thinking Budget**: Default `512` tokens (v2.0+) for Gemini 2.5+ internal reasoning. Balances latency and quality for CI/CD
 
 ## Recent Major Features (since v1.12.0)
 
-### v2.0 - Vertex AI Support & Structured Output with Jinja2 Templates (LATEST)
+### v2.0 - Structured Output with Jinja2 Templates & Initial Vertex AI
 - **Vertex AI Integration**: Added Google Cloud Vertex AI support for both Claude and Gemini providers via `anthropic-vertex` and `gemini-vertex`
   - Requires `vertex_project_id` and GCP authentication (service account or ADC)
   - Recommended for GCP users to leverage existing cloud billing and quota management
@@ -529,12 +546,45 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Enhanced Pydantic Models**: `CodeReview`, `FileReview`, `ReviewComment` with detailed field descriptions for LLM guidance
 - **Template Packaging**: Uses `PackageLoader` for robust distribution (templates auto-included by hatchling from src/)
 - **Fallback Strategy**: Automatic fallback to `StrOutputParser` for Ollama/models without structured output support
-- **Model Updates**: Updated defaults to `gemini-3-pro-preview`, `gemini-3-flash-preview`, `gpt-5-mini`, `gpt-5-nano`, `claude-sonnet-4-5`, `claude-haiku-4-5`, `qwen2.5-coder:14b`
+- **Model Updates**: Updated defaults to `gemini-3.1-pro-preview`, `gemini-3-flash-preview`, `gpt-5-mini`, `gpt-5-nano`, `claude-sonnet-4-5`, `claude-haiku-4-5`, `qwen2.5-coder:14b`
 - **Temperature Optimization**: Changed default from `0.1` to `0.0` for deterministic reviews
 - **Gemini Thinking Budget**: Added `gemini_thinking_budget` parameter (default: 512 tokens) to control Gemini 2.5+ internal reasoning
 - **Improved Error Handling**: Robust handling of unexpected LLM response types (`dict`, `None`, `str`) with detailed logging
 
-**Key Files Changed:**
+### v2.5.0 - Vertex AI for Context Generator & Gemini 3.1 Pro (LATEST)
+- Context Generator CLI now supports Vertex AI providers (`--provider gemini-vertex`, `--provider anthropic-vertex`)
+- Updated default Gemini model to `gemini-3.1-pro-preview` (both Direct API and Vertex AI)
+- Vertex AI synthesis models: Gemini `gemini-2.5-flash`, Anthropic `claude-3-5-haiku@20241022`
+
+### v2.4.0 - Vertex AI Support for Gemini and Claude
+- Added Google Cloud Vertex AI support for both Gemini and Claude providers
+- Providers: `gemini-vertex` (uses `ChatGoogleGenerativeAI(vertexai=True)`) and `anthropic-vertex` (uses `ChatAnthropicVertex`)
+- Requires `vertex_project_id` + GCP authentication. Supports all regions via `vertex_location`
+- Vertex AI providers use actual API calls for health checks (unlike Direct API lightweight checks)
+- Fixed auto-close detection in GitLab for previous AI reviews
+
+### v2.3.0 - OpenAI Support & Template Method Refactoring
+- Added OpenAI GPT-5.x provider with `langchain-openai` (gpt-5-mini main, gpt-5-nano synthesis)
+- Centralized dry-run and caching logic into `BasePlatformClient` using Template Method pattern
+- All platform clients refactored to extend `BasePlatformClient` with `_impl` methods
+- Moved HTTP diff fetching, `unidiff` parsing, and content limits to base class
+- Platform-specific exceptions now in `utils/platform_exceptions.py`
+- Sensitive data sanitization in `utils/validation.py`
+
+### v2.2.0 - Forgejo Support & Config Improvements
+- Added Forgejo platform support via `pyforgejo` library (`AsyncPyforgejoApi`)
+- New `ForgejoClient` with full PR data, reviews, comments, and posting
+- Defensive coding for Forgejo API optional fields (all fields `typing.Optional` in pyforgejo)
+- Forgejo Actions token 403 fallback to `forgejo-actions` username
+- Config refactoring: `field_validator` pattern for model validators (Pydantic v2.12+)
+- Simplified token and AI key validation
+
+### v2.1.0 - Config System Refactoring
+- Refactored config system with proper field validators
+- Fixed config precedence for nested env vars (skip_review configuration)
+- Removed HTML escape filters from Jinja2 templates (`autoescape=False` is intentional)
+
+**Key v2.0 Files Changed:**
 - `models/review.py`: New Pydantic models for structured output
 - `utils/prompts.py`: Removed format instructions, added CoT, structured output chains
 - `utils/templates.py` (NEW): Jinja2 environment with custom filters
@@ -586,14 +636,16 @@ Priority: `team_context_file > project_context_file > commit_history`
 ## Domain-Specific Context
 
 - **GitLab Integration**: Supports both GitLab.com and self-hosted instances via custom base URLs
-- **GitHub Integration**: Full PR support with API v3 integration
+- **GitHub Integration**: Full PR support with API v3 integration (GitHub.com + Enterprise)
+- **Forgejo Integration**: Via `pyforgejo` async API. Supports Codeberg and self-hosted. All API fields are `Optional` (upstream API limitation), requiring defensive checks.
 - **Local Git Mode**: Direct diff analysis without platform APIs (requires Git in container)
-- **AI Provider APIs**: Each provider (Gemini, OpenAI, Anthropic, Ollama) has different auth and rate limiting patterns
+- **AI Provider APIs**: Each provider (Gemini, Gemini-Vertex, OpenAI, Anthropic, Anthropic-Vertex, Ollama) has different auth and rate limiting patterns
 - **Token Management**: Cost optimization through adaptive context windows - longer contexts acceptable for better review quality
 - **Review Formats**: Output is markdown rendered from structured `CodeReview` Pydantic models via Jinja2 templates (v2.0+)
 - **Structured Output**: Main reviews use `with_structured_output(CodeReview)` for type-safe LLM responses (v2.0+)
 - **Comment Synthesis**: Uses fast models (Gemini 3 Flash Preview, OpenAI gpt-5-nano, Claude Haiku 4.5) to reduce token costs while maintaining context awareness
-- **Template System**: Platform-specific templates (`remote_review.md.j2` for GitLab/GitHub, `local_review.md.j2` for terminal)
+- **Template System**: Platform-specific templates (`remote_review.md.j2` for GitLab/GitHub/Forgejo, `local_review.md.j2` for terminal)
+- **Vertex AI**: Unified interface — `ChatGoogleGenerativeAI(vertexai=True)` for Gemini, `ChatAnthropicVertex` for Claude. Both require `vertex_project_id` + GCP auth.
 
 ## Special Cases & Edge Handling
 
@@ -603,9 +655,11 @@ Priority: `team_context_file > project_context_file > commit_history`
 - **Directory structure**: The `.ai_review/` directory must be preserved for context file functionality
 - **Configuration priority**: CLI args > Environment variables > Config files > Field defaults
 - **Interdependent fields**: Never use `default_factory` - use None + getter pattern instead
-- **HTTP operations**: Use `httpx` exclusively for all HTTP operations (sync and async) - no aiohttp
+- **HTTP operations**: Use `httpx` exclusively for all HTTP operations (sync and async) - no aiohttp in new code
 - **Context loading**: Remote URL fetching happens at startup (not cached) - synchronous is acceptable
-- **Comment filtering**: System notes, bot comments, and non-author responses filtered from synthesis
+- **Comment filtering**: System notes, bot comments (`forgejo-actions`, `github-actions[bot]`, etc.), and non-author responses filtered from synthesis
+- **Forgejo API quirk**: All `pyforgejo` model fields are `typing.Optional` due to upstream API spec — requires defensive `if not (field1 and field2)` checks throughout `forgejo_client.py`
+- **Forgejo Actions tokens**: Return 403 on `/user` endpoint — client falls back to `forgejo-actions` username
 - **Structured Output Fallback** (v2.0): Ollama and some models don't support `with_structured_output()` - automatic fallback to `StrOutputParser` with legacy format instructions
 - **Template Packaging** (v2.0): Jinja2 templates use `PackageLoader("ai_code_review.utils", "review_templates")` for robust resource loading across all installation methods (pip, editable, zipapp). Templates are automatically included in `src/` by hatchling - DO NOT use `force-include` as it causes duplicate file warnings during build
 - **LLM Response Types** (v2.0): Always handle `CodeReview`, `dict`, `str`, and `None` - providers may return unexpected types on errors
