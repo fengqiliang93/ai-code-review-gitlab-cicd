@@ -361,10 +361,10 @@ automatically. Install it once and ask your assistant to generate the file:
 
 ```bash
 # Install for Claude Code
-git clone git@github.com:juanje/context-generator.git ~/.claude/skills/context-generator
+git clone https://github.com/juanje/context-generator.git ~/.claude/skills/context-generator
 
 # Install for Cursor
-git clone git@github.com:juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
+git clone https://github.com/juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
 ```
 
 Then: *"Generate a context file for this project"*

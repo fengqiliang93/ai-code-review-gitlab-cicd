@@ -25,12 +25,12 @@ The skill approach:
 
 **Claude Code:**
 ```bash
-git clone git@github.com:juanje/context-generator.git ~/.claude/skills/context-generator
+git clone https://github.com/juanje/context-generator.git ~/.claude/skills/context-generator
 ```
 
 **Cursor:**
 ```bash
-git clone git@github.com:juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
+git clone https://github.com/juanje/context-generator.git ~/.cursor/skills-cursor/context-generator
 ```
 
 Restart your agent after cloning. The skill activates automatically.
