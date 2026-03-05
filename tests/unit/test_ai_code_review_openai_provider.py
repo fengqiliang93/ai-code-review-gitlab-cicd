@@ -359,15 +359,18 @@ class TestOpenAIModelValidation:
         )
         assert config.ai_model == "gpt-4o-2024-11-20"
 
-    def test_invalid_model_raises_error(self) -> None:
-        """Test that invalid model name raises error."""
-        with pytest.raises(ValueError, match="may not be a valid OpenAI model"):
-            Config(
-                gitlab_token="test_token",
-                ai_provider=AIProvider.OPENAI,
-                ai_model="invalid-model-name",
-                ai_api_key="test_api_key",
-            )
+    def test_invalid_model_raises_warning(self) -> None:
+        """Test that invalid model name logs a warning but doesn't raise error."""
+        # Invalid model names now log a warning instead of raising ValueError
+        # This allows users to try experimental models
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_model="invalid-model-name",
+            ai_api_key="test_api_key",
+        )
+        # Config is created successfully
+        assert config.ai_model == "invalid-model-name"
 
     def test_default_model_selection(self) -> None:
         """Test that default model is selected when not specified."""

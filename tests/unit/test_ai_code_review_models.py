@@ -471,40 +471,43 @@ DRY_RUN=true
         assert config_gemini.ai_provider == AIProvider.GEMINI
         assert config_gemini.ai_model == "gemini-2.5-pro"
 
-        # Invalid combinations should raise ValueError
-        with pytest.raises(
-            ValueError, match="appears to be for a cloud provider.*Ollama"
-        ):
-            Config(
-                gitlab_token="test_token",
-                ai_provider=AIProvider.OLLAMA,
-                ai_model="gemini-2.5-pro",  # Wrong model for Ollama
-            )
+        # Invalid combinations now log warnings instead of raising ValueError
+        # This allows users to try experimental models or custom configurations
+        config_cloud_model_with_ollama = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OLLAMA,
+            ai_model="gemini-2.5-pro",  # Wrong model for Ollama
+        )
+        assert config_cloud_model_with_ollama.ai_provider == AIProvider.OLLAMA
+        assert config_cloud_model_with_ollama.ai_model == "gemini-2.5-pro"
 
-        with pytest.raises(ValueError, match="is not a valid Gemini model"):
-            Config(
-                gitlab_token="test_token",
-                ai_provider=AIProvider.GEMINI,
-                ai_model="qwen2.5-coder:14b",  # Wrong model for Gemini
-                ai_api_key="test_key",
-            )
+        config_wrong_model_with_gemini = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.GEMINI,
+            ai_model="qwen2.5-coder:14b",  # Wrong model for Gemini
+            ai_api_key="test_key",
+        )
+        assert config_wrong_model_with_gemini.ai_provider == AIProvider.GEMINI
+        assert config_wrong_model_with_gemini.ai_model == "qwen2.5-coder:14b"
 
-        # Obsolete Gemini models should also be rejected
-        with pytest.raises(ValueError, match="is not a valid Gemini model"):
-            Config(
-                gitlab_token="test_token",
-                ai_provider=AIProvider.GEMINI,
-                ai_model="gemini-pro",  # Obsolete model
-                ai_api_key="test_key",
-            )
+        # Obsolete Gemini models also now log warnings
+        config_obsolete_gemini = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.GEMINI,
+            ai_model="gemini-pro",  # Obsolete model
+            ai_api_key="test_key",
+        )
+        assert config_obsolete_gemini.ai_provider == AIProvider.GEMINI
+        assert config_obsolete_gemini.ai_model == "gemini-pro"
 
-        with pytest.raises(ValueError, match="is not a valid Gemini model"):
-            Config(
-                gitlab_token="test_token",
-                ai_provider=AIProvider.GEMINI,
-                ai_model="gemini-pro-vision",  # Obsolete model
-                ai_api_key="test_key",
-            )
+        config_obsolete_gemini_vision = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.GEMINI,
+            ai_model="gemini-pro-vision",  # Obsolete model
+            ai_api_key="test_key",
+        )
+        assert config_obsolete_gemini_vision.ai_provider == AIProvider.GEMINI
+        assert config_obsolete_gemini_vision.ai_model == "gemini-pro-vision"
 
     def test_ssl_configuration_defaults(self) -> None:
         """Test SSL configuration defaults."""

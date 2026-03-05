@@ -625,6 +625,11 @@ class Config(BaseSettings):
     @classmethod
     def validate_ai_model(cls, model: str, info: ValidationInfo) -> str:
         """Validate AI model name format."""
+
+        import structlog
+
+        logger = structlog.get_logger()
+
         # Basic validation: no special characters that could cause issues
         if any(char in model for char in ["\n", "\r", "\t", "\0"]):
             raise ValueError("AI model name contains invalid characters")
@@ -638,9 +643,9 @@ class Config(BaseSettings):
 
         # Check for obvious mismatches
         if provider == AIProvider.OLLAMA:
-            # Ollama shouldn't use cloud provider model names
+            # Ollama is not recommended to use cloud provider model names
             if model.startswith(("gemini-", "gpt-", "claude-")):
-                raise ValueError(
+                logger.warning(
                     f"AI model '{model}' appears to be for a cloud provider, "
                     "but you selected Ollama provider. "
                     "For Ollama, try a model like 'qwen2.5-coder:7b'. "
@@ -677,7 +682,7 @@ class Config(BaseSettings):
 
             if not is_valid_model:
                 suggested_model = _DEFAULT_MODELS[AIProvider.GEMINI]
-                raise ValueError(
+                logger.warning(
                     f"AI model '{model}' is not a valid Gemini model. "
                     f"Valid models include: {', '.join(sorted(valid_gemini_models))}. "
                     f"For current recommendation, try '{suggested_model}'. "
@@ -747,7 +752,7 @@ class Config(BaseSettings):
 
             if not is_valid_model:
                 suggested_model = _DEFAULT_MODELS[AIProvider.OPENAI]
-                raise ValueError(
+                logger.warning(
                     f"AI model '{model}' may not be a valid OpenAI model. "
                     f"Recommended: gpt-5-mini (quality), gpt-5-nano (cheap). "
                     f"Or try '{suggested_model}'."
