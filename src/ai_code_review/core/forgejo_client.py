@@ -111,6 +111,11 @@ class ForgejoClient(BasePlatformClient):
                 )
             )
 
+            logger.debug(
+                "Fetched pull request data from Forgejo API",
+                pull_request=pull_request,
+            )
+
             # Create PR info (mapping Forgejo PR to platform-agnostic model)
             # The extreme defensive coding here is to make type checks happy.
             # This all relates to limitations in the forgejo API definition:
@@ -143,6 +148,14 @@ class ForgejoClient(BasePlatformClient):
             commits = await self._fetch_pull_request_commits(owner, repo, prnum)
             reviews, comments = await self._fetch_pull_request_reviews_and_comments(
                 owner, repo, prnum
+            )
+
+            logger.debug(
+                "Fetched complete PR data",
+                diffs=diffs,
+                commits=commits,
+                reviews=reviews,
+                comments=comments,
             )
 
             return PullRequestData(

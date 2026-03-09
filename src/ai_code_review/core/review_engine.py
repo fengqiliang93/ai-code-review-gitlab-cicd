@@ -793,6 +793,10 @@ class ReviewEngine:
                 contexts=", ".join(context_types),
                 total_chars=len(result),
             )
+            logger.debug(
+                "Context preview",
+                preview=result[:500] + ("..." if len(result) > 500 else ""),
+            )
 
         return result
 
