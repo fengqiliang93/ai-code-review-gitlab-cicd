@@ -57,10 +57,11 @@ class ForgejoClient(BasePlatformClient):
         """
         try:
             user: User = await self.forgejo_client.user.get_current()
-            if user.login_name:
+            username = user.login_name or user.login
+            if username is not None:
                 # just to make type checks happy
-                logger.info("Authenticated as Forgejo user", username=user.login_name)
-                return user.login_name or ""
+                logger.info("Authenticated as Forgejo user", username=username)
+                return username
             else:
                 raise ForgejoAPIError(
                     "Failed to get authenticated user: API value was empty"
