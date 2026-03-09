@@ -586,6 +586,79 @@ index 0000000..ffb3277
         assert diffs[1].file_path == "debug.log"
 
     @pytest.mark.asyncio
+    async def test_fetch_pull_request_diffs_url_fallback(
+        self, test_config: Config, httpx_mock: HTTPXMock
+    ) -> None:
+        """Test URL fallback when initial fetch fails and URL lacks /api/v1/repos."""
+        client = ForgejoClient(test_config)
+
+        mock_diff = """
+diff --git a/src/test.py b/src/test.py
+index e7c65f2..f4c04f9 100644
+--- a/src/test.py
++++ b/src/test.py
+@@ -1,2 +1,2 @@
+ def test():
+-    return 'old'
++    return 'new'
+"""
+
+        # First request fails (non-API URL)
+        httpx_mock.add_response(status_code=401, text="Unauthorized")
+        # Second request succeeds with converted API URL
+        httpx_mock.add_response(text=mock_diff)
+
+        non_api_url = "https://codeberg.org/owner/repo/pull/123.diff"
+        diffs = await client._fetch_pull_request_diffs(non_api_url)
+
+        assert len(diffs) == 1
+        assert diffs[0].file_path == "src/test.py"
+
+    @pytest.mark.asyncio
+    async def test_fetch_pull_request_diffs_api_url_no_conversion(
+        self, test_config: Config, httpx_mock: HTTPXMock
+    ) -> None:
+        """Test that URLs already containing /api/v1/repos are not converted."""
+        client = ForgejoClient(test_config)
+
+        mock_diff = """
+diff --git a/src/test.py b/src/test.py
+index e7c65f2..f4c04f9 100644
+--- a/src/test.py
++++ b/src/test.py
+@@ -1,2 +1,2 @@
+ def test():
+-    return 'old'
++    return 'new'
+"""
+
+        httpx_mock.add_response(text=mock_diff)
+
+        api_url = "https://codeberg.org/api/v1/repos/owner/repo/pulls/123.diff"
+        diffs = await client._fetch_pull_request_diffs(api_url)
+
+        # Should succeed without fallback/conversion
+        assert len(diffs) == 1
+        assert diffs[0].file_path == "src/test.py"
+
+    @pytest.mark.asyncio
+    async def test_fetch_pull_request_diffs_both_fetches_fail(
+        self, test_config: Config, httpx_mock: HTTPXMock
+    ) -> None:
+        """Test empty list returned when both original and fallback URLs fail."""
+        client = ForgejoClient(test_config)
+
+        # Both requests fail
+        httpx_mock.add_response(status_code=401, text="Unauthorized")
+        httpx_mock.add_response(status_code=403, text="Forbidden")
+
+        non_api_url = "https://codeberg.org/owner/repo/pull/123.diff"
+        diffs = await client._fetch_pull_request_diffs(non_api_url)
+
+        # Should return empty list
+        assert diffs == []
+
+    @pytest.mark.asyncio
     async def test_fetch_diffs_forgejo_error(
         self, test_config: Config, httpx_mock: HTTPXMock
     ) -> None:

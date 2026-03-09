@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import urlsplit
+
 import structlog
 from pyforgejo import AsyncPyforgejoApi, Comment, Commit, PullRequest, PullReview, User
 from pyforgejo.core import ApiError
@@ -176,13 +178,29 @@ class ForgejoClient(BasePlatformClient):
 
     async def _fetch_pull_request_diffs(self, diff_url: str) -> list[PullRequestDiff]:
         """Fetch diffs for a pull request."""
+
+        headers = {
+            "Authorization": f"token {self.config.get_platform_token()}",
+            "Accept": "text/plain",
+        }
+
+        # Forgejo API provides a diff_url in the pull request data, which we can use to fetch the raw diff.
         diffs = await self._fetch_diff_via_http(
             diff_url=diff_url,
-            headers={
-                "Authorization": f"token {self.config.get_platform_token()}",
-                "Accept": "text/plain",
-            },
+            headers=headers,
         )
+
+        # However, for some versions the diff_url supports only interactive logins, while api/v1/repos routes support token authentication,
+        # so we need to convert the diff_url to the API format if it's not already.
+        # see: https://codeberg.org/forgejo/forgejo/issues/11635
+        if diffs is None and "/api/v1/repos" not in diff_url:
+            diff_split = urlsplit(diff_url)
+            diff_url = f"{diff_split.scheme}://{diff_split.netloc}/api/v1/repos{diff_split.path}"
+            diffs = await self._fetch_diff_via_http(
+                diff_url=diff_url,
+                headers=headers,
+            )
+
         return diffs or []
 
     async def _fetch_pull_request_commits(
