@@ -506,7 +506,7 @@ class GitLabClient(BasePlatformClient):
             # Return thread information
             return PostReviewResponse(
                 id=str(discussion.id),
-                url=f"{self.config.gitlab_url}/-/merge_requests/{pr_number}#note_{discussion.id}",
+                url=f"{merge_request.web_url}#note_{discussion.id}",
                 created_at=getattr(
                     discussion, "created_at", datetime.now().isoformat()
                 ),

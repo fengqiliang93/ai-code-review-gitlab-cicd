@@ -334,6 +334,9 @@ class TestGitLabClient:
         mock_new_discussion.notes = MagicMock()
         mock_mr.discussions.create.return_value = mock_new_discussion
 
+        # Set proper web_url for mock_mr
+        mock_mr.web_url = "https://test-gitlab.com/group/project/-/merge_requests/456"
+
         # Mock note creation within discussion
         mock_note = MagicMock()
         mock_note.id = "note_987"
@@ -366,7 +369,7 @@ class TestGitLabClient:
         # Verify return data
         assert (
             result.url
-            == f"https://test-gitlab.com/-/merge_requests/456#note_{mock_new_discussion.id}"
+            == f"https://test-gitlab.com/group/project/-/merge_requests/456#note_{mock_new_discussion.id}"
         )
         assert result.id == str(mock_new_discussion.id)
         assert result.created_at == "2024-01-01T12:00:00Z"
@@ -707,6 +710,9 @@ class TestGitLabClient:
         )
         mock_mr.discussions.create.return_value = mock_new_discussion
 
+        # Set proper web_url for mock_mr
+        mock_mr.web_url = "https://test-gitlab.com/group/project/-/merge_requests/123"
+
         with patch("gitlab.Gitlab") as mock_gitlab_class:
             mock_client = MagicMock()
             mock_gitlab_class.return_value = mock_client
@@ -734,7 +740,7 @@ class TestGitLabClient:
         # Verify return data
         assert (
             result.url
-            == f"https://test-gitlab.com/-/merge_requests/123#note_{mock_new_discussion.id}"
+            == f"https://test-gitlab.com/group/project/-/merge_requests/123#note_{mock_new_discussion.id}"
         )
 
     @pytest.mark.asyncio
