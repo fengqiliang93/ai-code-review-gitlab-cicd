@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import ssl
+import time
 from datetime import datetime
 from typing import Any
 
@@ -496,12 +497,24 @@ class GitLabClient(BasePlatformClient):
             # Create thread with just title (short message that stays visible when resolved)
             thread_starter = f"# {thread_title}\n\n✅ **AI analysis complete** - Review details below"
 
-            # Create the discussion thread on the MR
-            discussion = merge_request.discussions.create({"body": thread_starter})
+            # Use the Notes API so we can later pass the `internal` flag
+            # (the Discussions API does not support it).  A standalone
+            # note implicitly creates a discussion; we look it up
+            # afterwards to add the review body as a reply in the same
+            # thread.
+            note = await asyncio.to_thread(
+                merge_request.notes.create, {"body": thread_starter}
+            )
+            discussion_id = await asyncio.to_thread(
+                self._find_discussion_id, merge_request, note.id
+            )
+            discussion = await asyncio.to_thread(
+                merge_request.discussions.get, discussion_id
+            )
 
             # Add the full review content as a reply within the thread
             # This will be collapsed when the thread is resolved
-            discussion.notes.create({"body": review_content})
+            await asyncio.to_thread(discussion.notes.create, {"body": review_content})
 
             # Return thread information
             return PostReviewResponse(
@@ -520,6 +533,30 @@ class GitLabClient(BasePlatformClient):
             ) from e
         except Exception as e:
             raise GitLabAPIError(f"Unexpected error posting review thread: {e}") from e
+
+    @staticmethod
+    def _find_discussion_id(merge_request: ProjectMergeRequest, note_id: int) -> str:
+        """Find the discussion_id for a note created via the Notes API.
+
+        The Notes API does not return a discussion_id, so we scan recent
+        discussions (newest first) looking for the note we just created.
+        Retries a few times to handle GitLab API replication lag.
+        """
+        max_retries = 3
+        for attempt in range(max_retries):
+            for disc in merge_request.discussions.list(
+                iterator=True,
+                order_by="created_at",
+                sort="desc",
+                per_page=20,
+            ):
+                if any(n["id"] == note_id for n in disc.attributes.get("notes", [])):
+                    return str(disc.id)
+
+            if attempt < max_retries - 1:
+                time.sleep(1)
+
+        raise GitLabAPIError(f"Could not find discussion for note {note_id}", None)
 
     async def _resolve_previous_ai_threads(
         self, project: Project, merge_request: ProjectMergeRequest

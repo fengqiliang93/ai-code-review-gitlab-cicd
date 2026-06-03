@@ -324,25 +324,29 @@ class TestGitLabClient:
             mock_other_discussion,
         ]
 
-        # Mock new discussion creation
+        # Mock note creation via Notes API
+        mock_note = MagicMock()
+        mock_note.id = 987
+        mock_mr.notes.create.return_value = mock_note
+
+        # Mock discussion lookup after note creation
         mock_new_discussion = MagicMock()
         mock_new_discussion.id = "new_789"
         mock_new_discussion.created_at = "2024-01-01T12:00:00Z"
-        mock_new_discussion.web_url = (
-            "https://gitlab.com/group/project/-/merge_requests/456#note_789"
-        )
         mock_new_discussion.notes = MagicMock()
-        mock_mr.discussions.create.return_value = mock_new_discussion
+        mock_mr.discussions.get.return_value = mock_new_discussion
 
         # Set proper web_url for mock_mr
         mock_mr.web_url = "https://test-gitlab.com/group/project/-/merge_requests/456"
 
-        # Mock note creation within discussion
-        mock_note = MagicMock()
-        mock_note.id = "note_987"
-        mock_new_discussion.notes.create.return_value = mock_note
-
-        with patch("gitlab.Gitlab") as mock_gitlab_class:
+        with (
+            patch("gitlab.Gitlab") as mock_gitlab_class,
+            patch.object(
+                GitLabClient,
+                "_find_discussion_id",
+                return_value="new_789",
+            ) as mock_find,
+        ):
             mock_client = MagicMock()
             mock_gitlab_class.return_value = mock_client
             mock_client.projects.get.return_value = mock_project
@@ -354,14 +358,15 @@ class TestGitLabClient:
         mock_client.projects.get.assert_called_once_with("group/project")
         mock_project.mergerequests.get.assert_called_once_with(456)
 
-        # Verify discussion thread was created with title and content
-        mock_mr.discussions.create.assert_called_once_with(
+        # Verify note was created via Notes API
+        mock_mr.notes.create.assert_called_once_with(
             {
                 "body": "# 🤖 AI Code Review\n\n✅ **AI analysis complete** - Review details below"
             }
         )
 
-        # Verify review content was added as a note within the thread
+        # Verify discussion lookup and reply
+        mock_find.assert_called_once_with(mock_mr, 987)
         mock_new_discussion.notes.create.assert_called_once_with(
             {"body": review_content}
         )
@@ -429,16 +434,26 @@ class TestGitLabClient:
 
         mock_mr.discussions.list.return_value = [mock_ai_thread, mock_regular_thread]
 
-        # Mock new discussion creation
+        # Mock note creation via Notes API
+        mock_note = MagicMock()
+        mock_note.id = 789
+        mock_mr.notes.create.return_value = mock_note
+
+        # Mock discussion lookup after note creation
         mock_new_discussion = MagicMock()
         mock_new_discussion.id = "new_789"
         mock_new_discussion.created_at = "2024-01-01T12:00:00Z"
-        mock_new_discussion.web_url = (
-            "https://gitlab.com/group/project/-/merge_requests/456#note_789"
-        )
-        mock_mr.discussions.create.return_value = mock_new_discussion
+        mock_new_discussion.notes = MagicMock()
+        mock_mr.discussions.get.return_value = mock_new_discussion
 
-        with patch("gitlab.Gitlab") as mock_gitlab_class:
+        with (
+            patch("gitlab.Gitlab") as mock_gitlab_class,
+            patch.object(
+                GitLabClient,
+                "_find_discussion_id",
+                return_value="new_789",
+            ),
+        ):
             mock_client = MagicMock()
             mock_gitlab_class.return_value = mock_client
             mock_client.projects.get.return_value = mock_project
@@ -701,19 +716,29 @@ class TestGitLabClient:
 
         mock_mr.discussions.list.return_value = [mock_ai_discussion]
 
-        # Mock new discussion creation
+        # Mock note creation via Notes API
+        mock_note = MagicMock()
+        mock_note.id = 456
+        mock_mr.notes.create.return_value = mock_note
+
+        # Mock discussion lookup after note creation
         mock_new_discussion = MagicMock()
         mock_new_discussion.id = "new_456"
         mock_new_discussion.created_at = "2024-01-01T12:00:00Z"
-        mock_new_discussion.web_url = (
-            "https://gitlab.com/group/project/-/merge_requests/123#note_456"
-        )
-        mock_mr.discussions.create.return_value = mock_new_discussion
+        mock_new_discussion.notes = MagicMock()
+        mock_mr.discussions.get.return_value = mock_new_discussion
 
         # Set proper web_url for mock_mr
         mock_mr.web_url = "https://test-gitlab.com/group/project/-/merge_requests/123"
 
-        with patch("gitlab.Gitlab") as mock_gitlab_class:
+        with (
+            patch("gitlab.Gitlab") as mock_gitlab_class,
+            patch.object(
+                GitLabClient,
+                "_find_discussion_id",
+                return_value="new_456",
+            ),
+        ):
             mock_client = MagicMock()
             mock_gitlab_class.return_value = mock_client
             mock_client.projects.get.return_value = mock_project
@@ -721,12 +746,8 @@ class TestGitLabClient:
 
             result = await client.post_review("group/project", 123, review_content)
 
-        # Note: The save() call happens on the discussion object, but the mock structure
-        # may not capture it correctly. The important thing is that the thread was
-        # identified as AI-generated and the resolution logic was triggered.
-
-        # Verify new discussion was created with title and content
-        mock_mr.discussions.create.assert_called_once_with(
+        # Verify note was created via Notes API
+        mock_mr.notes.create.assert_called_once_with(
             {
                 "body": "# 🤖 AI Code Review\n\n✅ **AI analysis complete** - Review details below"
             }
@@ -1121,3 +1142,34 @@ index abc123..def456 100644
 
             assert len(diffs) == 1
             mock_api.assert_called_once()
+
+    def test_find_discussion_id_success(self, test_config: Config) -> None:
+        """_find_discussion_id locates the discussion containing a given note."""
+        mock_mr = MagicMock()
+
+        mock_disc_other = MagicMock()
+        mock_disc_other.id = "disc_other"
+        mock_disc_other.attributes = {"notes": [{"id": 1}, {"id": 2}]}
+
+        mock_disc_target = MagicMock()
+        mock_disc_target.id = "disc_target"
+        mock_disc_target.attributes = {"notes": [{"id": 42}, {"id": 43}]}
+
+        mock_mr.discussions.list.return_value = [mock_disc_other, mock_disc_target]
+
+        result = GitLabClient._find_discussion_id(mock_mr, 42)
+        assert result == "disc_target"
+
+    @patch("ai_code_review.core.gitlab_client.time.sleep")
+    def test_find_discussion_id_not_found(
+        self, mock_sleep: MagicMock, test_config: Config
+    ) -> None:
+        """_find_discussion_id raises after retries when note is not found."""
+        mock_mr = MagicMock()
+        mock_mr.discussions.list.return_value = []
+
+        with pytest.raises(GitLabAPIError, match="Could not find discussion"):
+            GitLabClient._find_discussion_id(mock_mr, 999)
+
+        assert mock_mr.discussions.list.call_count == 3
+        assert mock_sleep.call_count == 2
