@@ -466,6 +466,14 @@ class Config(BaseSettings):
     post: bool = Field(
         default=False, description="Post review as MR comment to GitLab/GitHub/Forgejo"
     )
+    post_as_internal: bool = Field(
+        default=False,
+        description=(
+            "Post the review as an internal (confidential) note (GitLab only). "
+            "When false, internal notes on the MR are excluded from context "
+            "to prevent leaking confidential information in the public review."
+        ),
+    )
 
     # Output options
     output_file: str | None = Field(

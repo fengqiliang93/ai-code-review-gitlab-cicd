@@ -397,14 +397,16 @@ class GitLabClient(BasePlatformClient):
             Tuple of (reviews_list, all_comments)
         """
 
-        def _fetch_discussions_sync() -> tuple[int, list[ReviewComment]]:
+        include_internal = self.config.post_as_internal
+
+        def _fetch_discussions_sync() -> tuple[int, int, list[ReviewComment]]:
             """Run blocking GitLab API calls in thread.
 
             Fetches up to max_comments_to_fetch most recent discussions to avoid
             performance issues on PRs with hundreds of comments.
             """
-            all_comments_sync = []
-            # Limit discussions to fetch (GitLab orders by updated_at desc by default)
+            all_comments_sync: list[ReviewComment] = []
+            internal_skipped = 0
             max_discussions = self.config.max_comments_to_fetch
             discussions = merge_request.discussions.list(
                 per_page=max_discussions, page=1
@@ -414,23 +416,23 @@ class GitLabClient(BasePlatformClient):
                 notes = discussion.attributes.get("notes", [])
 
                 for note in notes:
-                    # Skip system-generated notes (e.g., "changed title", "merged", etc.)
                     if note.get("system", False):
+                        continue
+
+                    if note.get("internal", False) and not include_internal:
+                        internal_skipped += 1
                         continue
 
                     comment_obj = ReviewComment(
                         id=note["id"],
-                        author=note["author"][
-                            "username"
-                        ],  # Use username for consistency
+                        author=note["author"]["username"],
                         body=note["body"],
                         created_at=note["created_at"],
                         updated_at=note.get("updated_at"),
-                        is_system=False,  # Already filtered out
+                        is_system=False,
                         resolved=note.get("resolved", False),
                     )
 
-                    # Add position information if it's a diff note
                     if note.get("position"):
                         pos = note["position"]
                         comment_obj.path = pos.get("new_path") or pos.get("old_path")
@@ -438,11 +440,10 @@ class GitLabClient(BasePlatformClient):
 
                     all_comments_sync.append(comment_obj)
 
-            return len(discussions), all_comments_sync
+            return len(discussions), internal_skipped, all_comments_sync
 
         try:
-            # Run blocking calls in separate thread
-            discussions_count, all_comments = await asyncio.to_thread(
+            discussions_count, internal_skipped, all_comments = await asyncio.to_thread(
                 _fetch_discussions_sync
             )
 
@@ -450,6 +451,7 @@ class GitLabClient(BasePlatformClient):
                 "Fetched MR discussions",
                 discussions=discussions_count,
                 comments=len(all_comments),
+                internal_notes_skipped=internal_skipped,
                 max_fetched=self.config.max_comments_to_fetch,
             )
 
@@ -497,14 +499,16 @@ class GitLabClient(BasePlatformClient):
             # Create thread with just title (short message that stays visible when resolved)
             thread_starter = f"# {thread_title}\n\n✅ **AI analysis complete** - Review details below"
 
-            # Use the Notes API so we can later pass the `internal` flag
+            # Use the Notes API so we can pass the `internal` flag
             # (the Discussions API does not support it).  A standalone
             # note implicitly creates a discussion; we look it up
             # afterwards to add the review body as a reply in the same
-            # thread.
-            note = await asyncio.to_thread(
-                merge_request.notes.create, {"body": thread_starter}
-            )
+            # thread.  Replies inherit confidentiality from the parent.
+            note_data: dict[str, object] = {"body": thread_starter}
+            if self.config.post_as_internal:
+                note_data["internal"] = True
+
+            note = await asyncio.to_thread(merge_request.notes.create, note_data)
             discussion_id = await asyncio.to_thread(
                 self._find_discussion_id, merge_request, note.id
             )

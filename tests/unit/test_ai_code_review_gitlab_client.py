@@ -1173,3 +1173,156 @@ index abc123..def456 100644
 
         assert mock_mr.discussions.list.call_count == 3
         assert mock_sleep.call_count == 2
+
+
+class TestGitLabClientInternalNotes:
+    """Tests for post_as_internal behaviour (filtering and posting)."""
+
+    @pytest.mark.asyncio
+    async def test_fetch_discussions_skips_internal_by_default(
+        self, test_config: Config
+    ) -> None:
+        """Internal notes are excluded when post_as_internal is False."""
+        test_config.post_as_internal = False
+        client = GitLabClient(test_config)
+
+        mock_mr = MagicMock()
+        mock_discussion = MagicMock()
+        mock_discussion.attributes = {
+            "notes": [
+                {
+                    "id": 1,
+                    "author": {"username": "alice"},
+                    "body": "public comment",
+                    "created_at": "2024-01-01T00:00:00Z",
+                    "system": False,
+                    "internal": False,
+                    "resolved": False,
+                },
+                {
+                    "id": 2,
+                    "author": {"username": "bob"},
+                    "body": "secret comment",
+                    "created_at": "2024-01-01T00:00:00Z",
+                    "system": False,
+                    "internal": True,
+                    "resolved": False,
+                },
+            ]
+        }
+        mock_mr.discussions.list.return_value = [mock_discussion]
+
+        _, comments = await client._fetch_merge_request_discussions(mock_mr)
+
+        assert len(comments) == 1
+        assert comments[0].body == "public comment"
+
+    @pytest.mark.asyncio
+    async def test_fetch_discussions_includes_internal_when_posting_internal(
+        self, test_config: Config
+    ) -> None:
+        """Internal notes are kept when post_as_internal is True."""
+        test_config.post_as_internal = True
+        client = GitLabClient(test_config)
+
+        mock_mr = MagicMock()
+        mock_discussion = MagicMock()
+        mock_discussion.attributes = {
+            "notes": [
+                {
+                    "id": 1,
+                    "author": {"username": "alice"},
+                    "body": "public comment",
+                    "created_at": "2024-01-01T00:00:00Z",
+                    "system": False,
+                    "internal": False,
+                    "resolved": False,
+                },
+                {
+                    "id": 2,
+                    "author": {"username": "bob"},
+                    "body": "secret comment",
+                    "created_at": "2024-01-01T00:00:00Z",
+                    "system": False,
+                    "internal": True,
+                    "resolved": False,
+                },
+            ]
+        }
+        mock_mr.discussions.list.return_value = [mock_discussion]
+
+        _, comments = await client._fetch_merge_request_discussions(mock_mr)
+
+        assert len(comments) == 2
+
+    @pytest.mark.asyncio
+    async def test_post_review_as_internal(self, test_config: Config) -> None:
+        """notes.create is called with internal=True when configured."""
+        test_config.post_as_internal = True
+        client = GitLabClient(test_config)
+
+        mock_project = MagicMock()
+        mock_mr = MagicMock()
+        mock_mr.discussions.list.return_value = []
+        mock_mr.web_url = "https://test-gitlab.com/group/project/-/merge_requests/1"
+
+        mock_note = MagicMock()
+        mock_note.id = 100
+        mock_mr.notes.create.return_value = mock_note
+
+        mock_disc = MagicMock()
+        mock_disc.id = "disc_100"
+        mock_disc.created_at = "2024-01-01T00:00:00Z"
+        mock_disc.notes = MagicMock()
+        mock_mr.discussions.get.return_value = mock_disc
+
+        with (
+            patch("gitlab.Gitlab") as mock_gitlab_class,
+            patch.object(GitLabClient, "_find_discussion_id", return_value="disc_100"),
+        ):
+            mock_client = MagicMock()
+            mock_gitlab_class.return_value = mock_client
+            mock_client.projects.get.return_value = mock_project
+            mock_project.mergerequests.get.return_value = mock_mr
+
+            await client.post_review("group/project", 1, "review body")
+
+        mock_mr.notes.create.assert_called_once()
+        call_data = mock_mr.notes.create.call_args[0][0]
+        assert call_data["internal"] is True
+
+    @pytest.mark.asyncio
+    async def test_post_review_default_not_internal(self, test_config: Config) -> None:
+        """notes.create is called without internal flag by default."""
+        test_config.post_as_internal = False
+        client = GitLabClient(test_config)
+
+        mock_project = MagicMock()
+        mock_mr = MagicMock()
+        mock_mr.discussions.list.return_value = []
+        mock_mr.web_url = "https://test-gitlab.com/group/project/-/merge_requests/1"
+
+        mock_note = MagicMock()
+        mock_note.id = 200
+        mock_mr.notes.create.return_value = mock_note
+
+        mock_disc = MagicMock()
+        mock_disc.id = "disc_200"
+        mock_disc.created_at = "2024-01-01T00:00:00Z"
+        mock_disc.notes = MagicMock()
+        mock_mr.discussions.get.return_value = mock_disc
+
+        with (
+            patch("gitlab.Gitlab") as mock_gitlab_class,
+            patch.object(GitLabClient, "_find_discussion_id", return_value="disc_200"),
+        ):
+            mock_client = MagicMock()
+            mock_gitlab_class.return_value = mock_client
+            mock_client.projects.get.return_value = mock_project
+            mock_project.mergerequests.get.return_value = mock_mr
+
+            await client.post_review("group/project", 1, "review body")
+
+        mock_mr.notes.create.assert_called_once()
+        call_data = mock_mr.notes.create.call_args[0][0]
+        assert "internal" not in call_data
