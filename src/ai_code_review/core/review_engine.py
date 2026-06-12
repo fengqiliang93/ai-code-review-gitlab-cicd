@@ -396,6 +396,23 @@ class ReviewEngine:
 
         return total_content_chars, context_window_size, auto_big_diffs
 
+    def _display_synthesis_output(self, review_synthesis: str) -> None:
+        """Display synthesis output for transparency.
+
+        SECURITY: Skip stdout display when post_as_internal=true to prevent
+        leaking confidential note content in CI logs.
+        """
+        if self.config.post_as_internal:
+            return
+
+        # This helps users understand what context is being provided
+        # to the main review LLM, making the tool's behavior more transparent
+        click.echo("\n" + "=" * 80)
+        click.echo("🔍 SYNTHESIS OUTPUT (Phase 1)")
+        click.echo("=" * 80)
+        click.echo(review_synthesis)
+        click.echo("=" * 80 + "\n")
+
     def _create_llm_for_synthesis(self, model_name: str) -> Any:
         """Create LLM instance for synthesis phase.
 
@@ -475,16 +492,10 @@ class ReviewEngine:
                         synthesis_length=len(review_synthesis),
                         reviews_count=len(pr_data.reviews),
                         comments_count=len(pr_data.comments),
+                        stdout_suppressed=self.config.post_as_internal,
                     )
 
-                    # Display synthesis output for transparency
-                    # This helps users understand what context is being provided
-                    # to the main review LLM, making the tool's behavior more transparent
-                    click.echo("\n" + "=" * 80)
-                    click.echo("🔍 SYNTHESIS OUTPUT (Phase 1)")
-                    click.echo("=" * 80)
-                    click.echo(review_synthesis)
-                    click.echo("=" * 80 + "\n")
+                    self._display_synthesis_output(review_synthesis)
                 except Exception as e:
                     logger.warning("Failed to generate review synthesis", error=str(e))
                     review_synthesis = None

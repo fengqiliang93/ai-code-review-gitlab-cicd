@@ -1067,3 +1067,38 @@ AI generated review feedback for test purposes. The code changes appear well-str
             assert (
                 "could not be structured properly" in result.review.overall_assessment
             )
+
+    def test_display_synthesis_output_suppressed_when_post_as_internal(
+        self,
+        capsys,
+    ) -> None:
+        """Synthesis output suppressed from stdout when post_as_internal=true."""
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OLLAMA,
+            ai_model="qwen2.5-coder:14b",
+            post_as_internal=True,
+        )
+        engine = ReviewEngine(config)
+
+        engine._display_synthesis_output(
+            "CONFIDENTIAL synthesis content from internal notes"
+        )
+
+        captured = capsys.readouterr()
+        assert "SYNTHESIS OUTPUT" not in captured.out
+        assert "CONFIDENTIAL" not in captured.out
+
+    def test_display_synthesis_output_shown_when_not_post_as_internal(
+        self,
+        test_config: Config,
+        capsys,
+    ) -> None:
+        """Synthesis output displayed on stdout when post_as_internal=false."""
+        engine = ReviewEngine(test_config)
+
+        engine._display_synthesis_output("Public synthesis content")
+
+        captured = capsys.readouterr()
+        assert "SYNTHESIS OUTPUT" in captured.out
+        assert "Public synthesis content" in captured.out
