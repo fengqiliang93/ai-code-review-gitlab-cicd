@@ -1,3 +1,6 @@
+variables:
+  AI_REVIEW_IMAGE: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+
 .ai-review-base:
   stage: review
   image: $AI_REVIEW_IMAGE
