@@ -26,8 +26,9 @@ docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml
 ## Create the runner in GitLab
 
 1. If you are a GitLab admin creating an instance runner, open `Admin Area -> CI/CD -> Runners`.
-2. If you are creating a project or group runner, open `Settings -> CI/CD -> Runners` in that project or group instead.
-3. Copy the runner authentication token starting with `glrt-`.
+2. If you are creating a group runner, open `Build -> Runners` in that group.
+3. If you are creating a project runner, open `Settings -> CI/CD -> Runners` in that project.
+4. Copy the runner authentication token starting with `glrt-`.
 
 ## Register the runner
 
