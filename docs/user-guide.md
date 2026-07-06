@@ -182,13 +182,18 @@ ai-code-review:
   stage: code-review
   image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
   variables:
-    AI_API_KEY: $GEMINI_API_KEY   # Set as protected/masked variable
+    AI_PROVIDER: openai
+    AI_MODEL: gpt-5-mini
   script:
     - ai-code-review --post
   allow_failure: true  # Don't block MRs if review fails
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 ```
+
+Configure `AI_API_KEY`, `OPENAI_BASE_URL`, and `GITLAB_TOKEN` as protected or masked GitLab CI/CD variables so the job can authenticate to your AI gateway and post feedback back to the merge request.
+
+For self-hosted GitLab CE plus Runner deployment on a single host, see [GitLab Compose Deployment Guide](gitlab-compose.md). That guide covers `deploy/gitlab/docker-compose.yml`, runner registration with `RUNNER_AUTHENTICATION_TOKEN`, OpenAI-compatible gateway variables, and how to reuse `templates/gitlab/ai-review.yml` in other repositories.
 
 ### GitHub Actions (Using GitLab Container)
 
