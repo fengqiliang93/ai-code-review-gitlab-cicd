@@ -9,7 +9,13 @@
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml up -d
 ```
 
-3. Wait for GitLab to become healthy, then fetch the initial root password:
+3. Wait for GitLab to report healthy:
+
+```bash
+curl -f http://192.168.1.10:8929/-/health
+```
+
+4. Fetch the initial root password:
 
 ```bash
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml \
@@ -34,4 +40,9 @@ bash deploy/gitlab/register-runner.sh
 
 ```bash
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml ps
+```
+
+```bash
+docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml \
+  exec gitlab-runner gitlab-runner list
 ```

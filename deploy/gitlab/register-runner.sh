@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-STACK_FILE="${STACK_FILE:-deploy/gitlab/docker-compose.yml}"
-ENV_FILE="${ENV_FILE:-deploy/gitlab/.env}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
+
+STACK_FILE="${STACK_FILE:-${SCRIPT_DIR}/docker-compose.yml}"
+ENV_FILE="${ENV_FILE:-${SCRIPT_DIR}/.env}"
 RUNNER_TEMPLATE="${RUNNER_TEMPLATE:-/etc/gitlab-runner/runner.template.toml}"
 
 : "${GITLAB_URL:?Set GITLAB_URL to http://<internal-ip>:<port>}"
