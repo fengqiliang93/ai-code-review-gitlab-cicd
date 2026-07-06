@@ -6,6 +6,7 @@ variables:
   image: $AI_REVIEW_IMAGE
   allow_failure: true
   before_script:
+    - if [ -z "${AI_API_KEY:-}" ] && [ -n "${GEMINI_API_KEY:-}" ]; then export AI_API_KEY="$GEMINI_API_KEY"; fi
     - test -n "$GITLAB_TOKEN"
     - test -n "$AI_API_KEY"
     - test -n "$OPENAI_BASE_URL"
