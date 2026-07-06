@@ -31,17 +31,28 @@ This is the primary and recommended way to use the AI Code Review tool.
 
 Add to `.gitlab-ci.yml`:
 ```yaml
-ai-review:
-  stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
-  variables:
-    AI_API_KEY: $GEMINI_API_KEY  # Set in CI/CD variables
-  script:
-    - ai-code-review --post
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-  allow_failure: true
+include:
+  - local: templates/gitlab/ai-review.yml
+
+variables:
+  AI_REVIEW_IMAGE: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  AI_PROVIDER: openai
+  AI_MODEL: gpt-5-mini
 ```
+
+The reusable template creates both `mr-auto-review` and `mr-manual-review`, so teams can keep automatic MR reviews while still supporting one-click reruns from the GitLab UI.
+
+### Self-Hosted GitLab (Docker Compose)
+
+This repository includes a single-host GitLab CE and GitLab Runner deployment in `deploy/gitlab/`.
+
+1. Copy `deploy/gitlab/.env.example` to `deploy/gitlab/.env`
+2. Start GitLab and Runner with `docker compose`
+3. Register a runner with a `glrt-...` authentication token
+4. Set `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL` in GitLab CI/CD variables
+5. Reuse `templates/gitlab/ai-review.yml` in MR pipelines
+
+For the full setup and downstream-project instructions, see `docs/gitlab-compose.md`.
 
 ### GitHub Actions
 
