@@ -1,0 +1,11 @@
+[[runners]]
+  name = "gitlab-compose-runner"
+  executor = "docker"
+  environment = ["FF_NETWORK_PER_BUILD=1"]
+
+  [runners.docker]
+    image = "registry.access.redhat.com/ubi10/ubi-minimal:latest"
+    privileged = false
+    disable_cache = false
+    volumes = ["/cache", "/var/run/docker.sock:/var/run/docker.sock"]
+    network_mode = "gitlab-stack"
