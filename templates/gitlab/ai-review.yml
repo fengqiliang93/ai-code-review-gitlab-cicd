@@ -9,7 +9,6 @@
   script:
     - ai-code-review --post
   variables:
-    AI_REVIEW_IMAGE: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
     AI_PROVIDER: openai
     AI_MODEL: gpt-5-mini
 
@@ -20,6 +19,6 @@ mr-auto-review:
 
 mr-manual-review:
   extends: .ai-review-base
-  when: manual
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
