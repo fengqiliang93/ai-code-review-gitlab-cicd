@@ -6,6 +6,7 @@ variables:
   image: $AI_REVIEW_IMAGE
   allow_failure: true
   before_script:
+    # Transitional review-job-only fallback when AI_API_KEY is unset.
     - if [ -z "${AI_API_KEY:-}" ] && [ -n "${GEMINI_API_KEY:-}" ]; then export AI_API_KEY="$GEMINI_API_KEY"; fi
     - test -n "$GITLAB_TOKEN"
     - test -n "$AI_API_KEY"
@@ -26,3 +27,4 @@ mr-manual-review:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
       when: manual
+      allow_failure: true
