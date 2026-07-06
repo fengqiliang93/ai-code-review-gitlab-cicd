@@ -36,6 +36,10 @@ Add to `.gitlab-ci.yml`:
 include:
   - local: templates/gitlab/ai-review.yml
 
+stages:
+  - test
+  - review
+
 variables:
   AI_REVIEW_IMAGE: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
   AI_PROVIDER: openai
@@ -56,7 +60,7 @@ This repository includes a single-host GitLab CE and GitLab Runner deployment in
 4. Set `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL` in GitLab CI/CD variables
 5. Reuse `templates/gitlab/ai-review.yml` in MR pipelines
 
-For the full setup and downstream-project instructions, see `deploy/gitlab/README.md`.
+For the full operator workflow and downstream-project instructions, see `docs/gitlab-compose.md`. The `deploy/gitlab/README.md` file is the colocated quick reference for the deployment assets.
 
 ### GitHub Actions
 

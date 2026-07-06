@@ -10,7 +10,7 @@ services:
         external_url '${GITLAB_EXTERNAL_URL}'
         gitlab_rails['gitlab_shell_ssh_port'] = ${GITLAB_SSH_PORT}
     ports:
-      - "${GITLAB_HTTP_PORT}:80"
+      - "${GITLAB_HTTP_PORT}:${GITLAB_HTTP_PORT}"
       - "${GITLAB_SSH_PORT}:22"
     volumes:
       - "${GITLAB_HOME}/config:/etc/gitlab"

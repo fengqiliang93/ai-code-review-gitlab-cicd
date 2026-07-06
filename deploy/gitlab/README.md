@@ -1,5 +1,7 @@
 # GitLab Compose Deployment
 
+This file is the quick reference next to the deployment assets. The canonical operator guide lives in `docs/gitlab-compose.md`.
+
 ## Bootstrap
 
 1. Copy `deploy/gitlab/.env.example` to `deploy/gitlab/.env` and replace the IP, ports, and host paths.

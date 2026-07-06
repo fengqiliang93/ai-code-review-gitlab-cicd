@@ -8,8 +8,6 @@ stages:
   - deploy
 
 variables:
-  AI_REVIEW_IMAGE: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_REF_SLUG}"
-
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -116,9 +114,6 @@ build-container:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG'
       variables:
         CONTAINER_TAG: "${CI_COMMIT_TAG}"
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-      variables:
-        CONTAINER_TAG: "${CI_COMMIT_REF_SLUG}"
     - if: '$CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
       variables:
         CONTAINER_TAG: "latest"
