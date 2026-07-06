@@ -1,0 +1,25 @@
+.ai-review-base:
+  stage: review
+  image: $AI_REVIEW_IMAGE
+  allow_failure: true
+  before_script:
+    - test -n "$GITLAB_TOKEN"
+    - test -n "$AI_API_KEY"
+    - test -n "$OPENAI_BASE_URL"
+  script:
+    - ai-code-review --post
+  variables:
+    AI_REVIEW_IMAGE: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+    AI_PROVIDER: openai
+    AI_MODEL: gpt-5-mini
+
+mr-auto-review:
+  extends: .ai-review-base
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+mr-manual-review:
+  extends: .ai-review-base
+  when: manual
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'

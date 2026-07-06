@@ -1,8 +1,14 @@
+include:
+  - local: templates/gitlab/ai-review.yml
+
 stages:
   - static-analysis
   - build
   - review
   - deploy
+
+variables:
+  AI_REVIEW_IMAGE: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_REF_SLUG}"
 
 workflow:
   rules:
@@ -30,6 +36,9 @@ workflow:
         - tests/**/*.py
         - pyproject.toml
         - .gitlab-ci.yml
+        - templates/gitlab/*.yml
+        - deploy/gitlab/*
+        - env.example
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
       when: always
     - if:  '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_TAG'
@@ -113,19 +122,6 @@ build-container:
     - if: '$CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
       variables:
         CONTAINER_TAG: "latest"
-
-# Code Review
-
-ai-review:
-  stage: review
-  image: "${CI_REGISTRY_IMAGE}:${CI_COMMIT_REF_SLUG}"
-  allow_failure: true
-  script:
-    - ai-code-review --post
-  variables:
-    AI_API_KEY: $GEMINI_API_KEY
-  rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
 
 # Publish the static website
 create-pages:
