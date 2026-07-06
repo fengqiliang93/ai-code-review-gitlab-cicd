@@ -1,0 +1,37 @@
+services:
+  gitlab:
+    image: gitlab/gitlab-ce:18.8.11-ce.0
+    container_name: gitlab
+    hostname: ${GITLAB_HOST}
+    restart: unless-stopped
+    shm_size: "256m"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url '${GITLAB_EXTERNAL_URL}'
+        gitlab_rails['gitlab_shell_ssh_port'] = ${GITLAB_SSH_PORT}
+    ports:
+      - "${GITLAB_HTTP_PORT}:80"
+      - "${GITLAB_SSH_PORT}:22"
+    volumes:
+      - "${GITLAB_HOME}/config:/etc/gitlab"
+      - "${GITLAB_HOME}/logs:/var/log/gitlab"
+      - "${GITLAB_HOME}/data:/var/opt/gitlab"
+    networks:
+      - gitlab-stack
+
+  gitlab-runner:
+    image: gitlab/gitlab-runner:alpine
+    container_name: gitlab-runner
+    restart: unless-stopped
+    depends_on:
+      - gitlab
+    volumes:
+      - "${RUNNER_HOME}/config:/etc/gitlab-runner"
+      - "./runner.template.toml:/etc/gitlab-runner/runner.template.toml:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock"
+    networks:
+      - gitlab-stack
+
+networks:
+  gitlab-stack:
+    name: gitlab-stack
