@@ -3,6 +3,7 @@
 ## Bootstrap
 
 1. Copy `deploy/gitlab/.env.example` to `deploy/gitlab/.env` and replace the IP, ports, and host paths.
+   If you changed the example host or port, substitute the values from deploy/gitlab/.env in the commands below.
 2. Start the stack:
 
 ```bash
@@ -24,11 +25,13 @@ docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml
 
 ## Create the runner in GitLab
 
-1. Open `Admin Area -> CI/CD -> Runners`.
-2. Create a new project or instance runner.
+1. If you are a GitLab admin creating an instance runner, open `Admin Area -> CI/CD -> Runners`.
+2. If you are creating a project or group runner, open `Settings -> CI/CD -> Runners` in that project or group instead.
 3. Copy the runner authentication token starting with `glrt-`.
 
 ## Register the runner
+
+`RUNNER_TEMPLATE` is a path inside the `gitlab-runner` container because registration runs through `docker compose exec`.
 
 ```bash
 export GITLAB_URL=http://192.168.1.10:8929
@@ -46,3 +49,5 @@ docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml \
   exec gitlab-runner gitlab-runner list
 ```
+
+Confirm the runner also appears as `Online` or `Available` in the GitLab runners UI after registration.
