@@ -29,6 +29,8 @@ This is the primary and recommended way to use the AI Code Review tool.
 
 ### GitLab CI
 
+This example uses `include: - local:` and is intended for this repository or for repositories that vendor the template at the same path.
+
 Add to `.gitlab-ci.yml`:
 ```yaml
 include:
@@ -39,6 +41,8 @@ variables:
   AI_PROVIDER: openai
   AI_MODEL: gpt-5-mini
 ```
+
+Set these GitLab CI/CD variables for the job: `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL`.
 
 The reusable template creates both `mr-auto-review` and `mr-manual-review`, so teams can keep automatic MR reviews while still supporting one-click reruns from the GitLab UI.
 
@@ -52,7 +56,7 @@ This repository includes a single-host GitLab CE and GitLab Runner deployment in
 4. Set `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL` in GitLab CI/CD variables
 5. Reuse `templates/gitlab/ai-review.yml` in MR pipelines
 
-For the full setup and downstream-project instructions, see `docs/gitlab-compose.md`.
+For the full setup and downstream-project instructions, see `deploy/gitlab/README.md`.
 
 ### GitHub Actions
 
