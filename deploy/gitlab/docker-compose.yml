@@ -20,14 +20,13 @@ services:
       - gitlab-stack
 
   gitlab-runner:
-    image: gitlab/gitlab-runner:alpine
+    image: gitlab/gitlab-runner:alpine-v18.8.0
     container_name: gitlab-runner
     restart: unless-stopped
     depends_on:
       - gitlab
     volumes:
       - "${RUNNER_HOME}/config:/etc/gitlab-runner"
-      - "./runner.template.toml:/etc/gitlab-runner/runner.template.toml:ro"
       - "/var/run/docker.sock:/var/run/docker.sock"
     networks:
       - gitlab-stack
