@@ -10,13 +10,13 @@
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml up -d
 ```
 
-3. Wait for GitLab to report healthy:
+3. Wait for GitLab readiness before proceeding. `/-/health` is only a lightweight liveness check.
 
 ```bash
-curl -f http://192.168.1.10:8929/-/health
+curl -f http://192.168.1.10:8929/-/readiness
 ```
 
-4. Fetch the initial root password:
+4. Wait until the GitLab web UI loads successfully in your browser, then fetch the initial root password:
 
 ```bash
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml \
