@@ -76,9 +76,19 @@ class TestOpenAIProvider:
     @patch("ai_code_review.providers.openai.ChatOpenAI")
     @patch("structlog.get_logger")
     def test_create_client_success(
-        self, mock_logger: MagicMock, mock_chat: MagicMock, test_config: Config
+        self,
+        mock_logger: MagicMock,
+        mock_chat: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Test successful client creation."""
+        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
+        test_config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_model="gpt-5-mini",
+            ai_api_key="test_api_key",
+        )
         mock_logger_instance = MagicMock()
         mock_logger.return_value = mock_logger_instance
         mock_client = MagicMock()
@@ -418,8 +428,11 @@ class TestOpenAIProviderMaxChars:
 class TestOpenAIBaseURL:
     """Test OpenAI base URL configuration."""
 
-    def test_default_base_url_is_none(self) -> None:
+    def test_default_base_url_is_none(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         """Test that default base_url is None."""
+        monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
         config = Config(
             gitlab_token="test_token",
             ai_provider=AIProvider.OPENAI,
