@@ -428,9 +428,7 @@ class TestOpenAIProviderMaxChars:
 class TestOpenAIBaseURL:
     """Test OpenAI base URL configuration."""
 
-    def test_default_base_url_is_none(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_default_base_url_is_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """Test that default base_url is None."""
         monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
         config = Config(
