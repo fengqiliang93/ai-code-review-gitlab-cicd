@@ -13,6 +13,8 @@ from ai_code_review.providers.base import BaseAIProvider
 from ai_code_review.utils.constants import SYSTEM_PROMPT_ESTIMATED_CHARS
 from ai_code_review.utils.exceptions import AIProviderError
 
+OPENAI_GATEWAY_USER_AGENT = "curl/8.5.0"
+
 
 class OpenAIProvider(BaseAIProvider):
     """OpenAI GPT AI provider implementation.
@@ -48,6 +50,11 @@ class OpenAIProvider(BaseAIProvider):
                 base_url=self.config.openai_base_url,
             )
 
+            default_headers = None
+            if self.config.openai_base_url:
+                # Some OpenAI-compatible gateways reject the OpenAI SDK user agent.
+                default_headers = {"User-Agent": OPENAI_GATEWAY_USER_AGENT}
+
             return ChatOpenAI(
                 model=self.model_name,
                 api_key=(
@@ -58,6 +65,7 @@ class OpenAIProvider(BaseAIProvider):
                 timeout=self.config.llm_timeout,
                 max_retries=self.config.llm_max_retries,
                 base_url=self.config.openai_base_url,
+                default_headers=default_headers,
             )
         except Exception as e:
             raise AIProviderError(

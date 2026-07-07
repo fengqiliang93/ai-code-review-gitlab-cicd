@@ -279,3 +279,24 @@ class TestReviewChainCreation:
         # Should fall back to StrOutputParser without error
         chain = create_review_chain(mock_llm, config)
         assert chain is not None
+
+    def test_create_review_chain_skips_structured_output_for_openai_gateway(
+        self,
+    ) -> None:
+        """Test OpenAI-compatible gateways use legacy parsing for compatibility."""
+        from unittest.mock import Mock
+
+        mock_llm = Mock()
+
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_model="gpt-5.5",
+            ai_api_key="test_api_key",
+            openai_base_url="http://gateway.internal/v1",
+        )
+
+        chain = create_review_chain(mock_llm, config)
+
+        assert chain is not None
+        mock_llm.with_structured_output.assert_not_called()

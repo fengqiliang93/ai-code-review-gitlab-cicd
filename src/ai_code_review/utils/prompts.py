@@ -784,75 +784,88 @@ def create_review_chain(llm: Any, config: Config) -> Any:
 
     logger = structlog.get_logger()
 
-    # Try to use structured output for type-safe reviews
-    try:
-        structured_llm = llm.with_structured_output(CodeReview)
+    # Some OpenAI-compatible gateways expose /chat/completions but do not
+    # reliably support LangChain's structured-output transport.
+    use_legacy_parser = (
+        config.ai_provider.value == "openai" and bool(config.openai_base_url)
+    )
 
-        # Get model name from LLM object (most providers use .model attribute)
-        model_name = (
-            getattr(llm, "model", None)
-            or getattr(llm, "model_name", None)
-            or config.ai_model
-            or "unknown"
-        )
-
+    if use_legacy_parser:
         logger.info(
-            "Using structured output for review generation",
-            model=model_name,
+            "Using legacy parser for OpenAI-compatible gateway",
+            model=config.ai_model or "unknown",
+            base_url=config.openai_base_url,
         )
+    else:
+        # Try to use structured output for type-safe reviews
+        try:
+            structured_llm = llm.with_structured_output(CodeReview)
 
-        # Create LangChain pipeline: input_transformations -> prompt -> structured_llm
-        chain = input_transformations | prompt_template | structured_llm
-        return chain
+            # Get model name from LLM object (most providers use .model attribute)
+            model_name = (
+                getattr(llm, "model", None)
+                or getattr(llm, "model_name", None)
+                or config.ai_model
+                or "unknown"
+            )
 
-    except NotImplementedError as e:
-        # Expected: Model/provider doesn't support structured output
-        # Fallback to legacy string parser with format instructions
-        model_name = (
-            getattr(llm, "model", None)
-            or getattr(llm, "model_name", None)
-            or config.ai_model
-            or "unknown"
-        )
+            logger.info(
+                "Using structured output for review generation",
+                model=model_name,
+            )
 
-        logger.warning(
-            "Structured output not supported by model, using legacy string parser",
-            model=model_name,
-            reason="NotImplementedError",
-            error_detail=str(e),
-        )
-    except AttributeError:
-        # Expected: LLM object doesn't have with_structured_output method
-        # This happens with older LangChain versions or custom LLM wrappers
-        model_name = (
-            getattr(llm, "model", None)
-            or getattr(llm, "model_name", None)
-            or config.ai_model
-            or "unknown"
-        )
+            # Create LangChain pipeline: input_transformations -> prompt -> structured_llm
+            chain = input_transformations | prompt_template | structured_llm
+            return chain
 
-        logger.warning(
-            "LLM does not support with_structured_output method, using legacy parser",
-            model=model_name,
-            reason="AttributeError",
-            llm_type=type(llm).__name__,
-        )
-    except Exception as e:
-        # Unexpected: Log as error and re-raise to avoid masking legitimate issues
-        model_name = (
-            getattr(llm, "model", None)
-            or getattr(llm, "model_name", None)
-            or config.ai_model
-            or "unknown"
-        )
+        except NotImplementedError as e:
+            # Expected: Model/provider doesn't support structured output
+            # Fallback to legacy string parser with format instructions
+            model_name = (
+                getattr(llm, "model", None)
+                or getattr(llm, "model_name", None)
+                or config.ai_model
+                or "unknown"
+            )
 
-        logger.error(
-            "Unexpected error creating structured output chain",
-            model=model_name,
-            error_type=type(e).__name__,
-            error=str(e),
-        )
-        raise  # Re-raise unexpected errors
+            logger.warning(
+                "Structured output not supported by model, using legacy string parser",
+                model=model_name,
+                reason="NotImplementedError",
+                error_detail=str(e),
+            )
+        except AttributeError:
+            # Expected: LLM object doesn't have with_structured_output method
+            # This happens with older LangChain versions or custom LLM wrappers
+            model_name = (
+                getattr(llm, "model", None)
+                or getattr(llm, "model_name", None)
+                or config.ai_model
+                or "unknown"
+            )
+
+            logger.warning(
+                "LLM does not support with_structured_output method, using legacy parser",
+                model=model_name,
+                reason="AttributeError",
+                llm_type=type(llm).__name__,
+            )
+        except Exception as e:
+            # Unexpected: Log as error and re-raise to avoid masking legitimate issues
+            model_name = (
+                getattr(llm, "model", None)
+                or getattr(llm, "model_name", None)
+                or config.ai_model
+                or "unknown"
+            )
+
+            logger.error(
+                "Unexpected error creating structured output chain",
+                model=model_name,
+                error_type=type(e).__name__,
+                error=str(e),
+            )
+            raise  # Re-raise unexpected errors
 
     # If we reach here, we're using fallback (NotImplementedError or AttributeError)
     # Use legacy prompt with format instructions

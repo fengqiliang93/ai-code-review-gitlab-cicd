@@ -8,7 +8,10 @@ import pytest
 from pydantic import SecretStr
 
 from ai_code_review.models.config import AIProvider, Config
-from ai_code_review.providers.openai import OpenAIProvider
+from ai_code_review.providers.openai import (
+    OPENAI_GATEWAY_USER_AGENT,
+    OpenAIProvider,
+)
 from ai_code_review.utils.exceptions import AIProviderError
 
 
@@ -106,6 +109,7 @@ class TestOpenAIProvider:
             timeout=test_config.llm_timeout,
             max_retries=test_config.llm_max_retries,
             base_url=None,
+            default_headers=None,
         )
         mock_logger_instance.info.assert_called_once()
 
@@ -139,7 +143,30 @@ class TestOpenAIProvider:
             timeout=config.llm_timeout,
             max_retries=config.llm_max_retries,
             base_url="https://api.custom-openai.com/v1",
+            default_headers={"User-Agent": OPENAI_GATEWAY_USER_AGENT},
         )
+
+    @patch("ai_code_review.providers.openai.ChatOpenAI")
+    def test_create_client_sets_gateway_user_agent_for_custom_base_url(
+        self, mock_chat: MagicMock
+    ) -> None:
+        """Test custom gateways use a compatibility user agent override."""
+        mock_chat.return_value = MagicMock()
+
+        config = Config(
+            gitlab_token="test_token",
+            ai_provider=AIProvider.OPENAI,
+            ai_model="gpt-5-mini",
+            ai_api_key="test_api_key",
+            openai_base_url="https://ahg.codes/v1",
+        )
+        provider = OpenAIProvider(config)
+        provider._create_client()
+
+        call_args = mock_chat.call_args[1]
+        assert call_args["default_headers"] == {
+            "User-Agent": OPENAI_GATEWAY_USER_AGENT
+        }
 
     @patch("ai_code_review.providers.openai.ChatOpenAI")
     def test_timeout_uses_config_value(
