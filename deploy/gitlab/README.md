@@ -12,13 +12,19 @@ This file is the quick reference next to the deployment assets. The canonical op
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml up -d
 ```
 
-3. Wait for GitLab readiness before proceeding. `/-/health` is only a lightweight liveness check.
+3. Build the local CI image used by `uv` jobs. This avoids `uv` downloading a newer Python from GitHub during CI:
+
+```bash
+docker build -f deploy/gitlab/Dockerfile.python312-uv -t ai-code-review/python312-uv:local .
+```
+
+4. Wait for GitLab readiness before proceeding. `/-/health` is only a lightweight liveness check.
 
 ```bash
 curl -f http://192.168.1.10:8929/-/readiness
 ```
 
-4. Wait until the GitLab web UI loads successfully in your browser, then fetch the initial root password:
+5. Wait until the GitLab web UI loads successfully in your browser, then fetch the initial root password:
 
 ```bash
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml \

@@ -19,6 +19,12 @@ docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml
 
 If you changed the example host or port in `deploy/gitlab/.env`, use those values in the commands below.
 
+Build the local CI image used by `uv` jobs before opening merge requests. This keeps CI on the container's Python 3.12 runtime and avoids downloading standalone Python builds from GitHub:
+
+```bash
+docker build -f deploy/gitlab/Dockerfile.python312-uv -t ai-code-review/python312-uv:local .
+```
+
 ## Wait for GitLab readiness
 
 `/-/health` is only a liveness check. Wait for `/-/readiness` and confirm the web UI loads successfully before moving on.

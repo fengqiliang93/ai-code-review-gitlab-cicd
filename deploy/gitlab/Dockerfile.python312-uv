@@ -1,0 +1,7 @@
+FROM registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+
+COPY --from=quay.io/automotive-toolchain/python3-uv:latest /usr/local/bin/uv /usr/local/bin/uv
+COPY --from=quay.io/automotive-toolchain/python3-uv:latest /usr/local/bin/uvx /usr/local/bin/uvx
+
+ENV UV_PYTHON=/usr/bin/python3 \
+    UV_PYTHON_DOWNLOADS=never

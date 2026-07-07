@@ -56,9 +56,10 @@ This repository includes a single-host GitLab CE and GitLab Runner deployment in
 
 1. Copy `deploy/gitlab/.env.example` to `deploy/gitlab/.env`
 2. Start GitLab and Runner with `docker compose`
-3. Register a runner with a `glrt-...` authentication token
-4. Set `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL` in GitLab CI/CD variables
-5. Reuse `templates/gitlab/ai-review.yml` in MR pipelines
+3. Build `ai-code-review/python312-uv:local` from `deploy/gitlab/Dockerfile.python312-uv`
+4. Register a runner with a `glrt-...` authentication token
+5. Set `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL` in GitLab CI/CD variables
+6. Reuse `templates/gitlab/ai-review.yml` in MR pipelines
 
 For the full operator workflow and downstream-project instructions, see `docs/gitlab-compose.md`. The `deploy/gitlab/README.md` file is the colocated quick reference for the deployment assets.
 

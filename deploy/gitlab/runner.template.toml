@@ -1,6 +1,7 @@
 [[runners]]
   name = "gitlab-compose-runner"
   executor = "docker"
+  request_concurrency = 4
   environment = ["FF_NETWORK_PER_BUILD=1"]
 
   [runners.docker]

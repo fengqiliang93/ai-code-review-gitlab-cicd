@@ -8,6 +8,7 @@ stages:
   - deploy
 
 variables:
+  CI_UV_IMAGE: "ai-code-review/python312-uv:local"
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
@@ -51,8 +52,10 @@ workflow:
 
 .static-analysis-base-uv:
   stage: static-analysis
-  image: quay.io/automotive-toolchain/python3-uv:latest
+  image: $CI_UV_IMAGE
   before_script:
+    - python3 --version
+    - uv --version
     - uv sync --all-extras
 
 
@@ -129,7 +132,7 @@ create-pages:
 
  # Publish the package to PyPI
 publish-package:
-  image: quay.io/automotive-toolchain/python3-uv:latest
+  image: $CI_UV_IMAGE
   stage: deploy
   id_tokens:
     PYPI_ID_TOKEN:
