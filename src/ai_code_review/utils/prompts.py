@@ -786,8 +786,8 @@ def create_review_chain(llm: Any, config: Config) -> Any:
 
     # Some OpenAI-compatible gateways expose /chat/completions but do not
     # reliably support LangChain's structured-output transport.
-    use_legacy_parser = (
-        config.ai_provider.value == "openai" and bool(config.openai_base_url)
+    use_legacy_parser = config.ai_provider.value == "openai" and bool(
+        config.openai_base_url
     )
 
     if use_legacy_parser:

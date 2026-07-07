@@ -164,9 +164,7 @@ class TestOpenAIProvider:
         provider._create_client()
 
         call_args = mock_chat.call_args[1]
-        assert call_args["default_headers"] == {
-            "User-Agent": OPENAI_GATEWAY_USER_AGENT
-        }
+        assert call_args["default_headers"] == {"User-Agent": OPENAI_GATEWAY_USER_AGENT}
 
     @patch("ai_code_review.providers.openai.ChatOpenAI")
     def test_timeout_uses_config_value(
