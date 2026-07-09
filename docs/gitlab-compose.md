@@ -25,6 +25,24 @@ Build the local CI image used by `uv` jobs before opening merge requests. This k
 docker build -f deploy/gitlab/Dockerfile.python312-uv -t ai-code-review/python312-uv:local .
 ```
 
+Build and push the review image used by GitLab jobs:
+
+```bash
+docker build -f Containerfile.compat -t 10.100.15.9:5000/ai-code-review:compat-cpu .
+docker push 10.100.15.9:5000/ai-code-review:compat-cpu
+```
+
+If the environment is offline or LAN-only, also mirror the exact helper image that matches the runner version and CPU architecture:
+
+```bash
+docker pull registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v18.8.0
+docker tag registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v18.8.0 \
+  10.100.15.9:5000/gitlab/gitlab-runner-helper:x86_64-v18.8.0
+docker push 10.100.15.9:5000/gitlab/gitlab-runner-helper:x86_64-v18.8.0
+```
+
+The helper image version must match the runner version. If your runner is not `v18.8.0`, mirror the matching helper tag instead.
+
 ## Wait for GitLab readiness
 
 `/-/health` is only a liveness check. Wait for `/-/readiness` and confirm the web UI loads successfully before moving on.
@@ -58,6 +76,14 @@ export RUNNER_AUTHENTICATION_TOKEN=glrt-xxxxxxxxxxxxxxxx
 bash deploy/gitlab/register-runner.sh
 ```
 
+The register script already injects `deploy/gitlab/runner.template.toml` with `--template-config`. That is where `pull_policy = ["if-not-present"]` is defined. GitLab Runner does not provide a dedicated `register` flag for Docker `pull_policy`.
+
+For offline deployments, set this in the runner template or generated `config.toml`:
+
+```toml
+helper_image = "10.100.15.9:5000/gitlab/gitlab-runner-helper:x86_64-v18.8.0"
+```
+
 ## Configure CI/CD variables
 
 - `GITLAB_TOKEN`
@@ -80,7 +106,7 @@ stages:
   - deploy
 
 variables:
-  AI_REVIEW_IMAGE: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
   AI_PROVIDER: openai
   AI_MODEL: gpt-5-mini
 ```

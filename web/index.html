@@ -157,7 +157,7 @@
                                         <pre><code class="language-yaml text-code-comment"># Runs only on Merge Request events
 </code>ai-code-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   script:
     - ai-code-review --post
   rules:
@@ -175,7 +175,7 @@
     permissions:
       pull-requests: write # <strong>IMPORTANT</strong>
     container:
-      image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+      image: 10.100.15.9:5000/ai-code-review:compat-cpu
     steps:
       - name: Run AI Review
         env:

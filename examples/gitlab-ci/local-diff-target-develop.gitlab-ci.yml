@@ -1,0 +1,84 @@
+# 这个模板演示：
+# 使用 --local 模式，并固定把 diff 比较对象设置为 develop 分支。
+#
+# 适用场景：
+# 1. 团队以 develop 为集成分支
+# 2. feature 分支通常先合并到 develop
+# 3. 你希望 review 以 develop 为基线，而不是 main
+
+# stages 定义阶段顺序。
+# local 审查只有一个主要动作，所以只有 review。
+stages:
+  - review
+
+# variables 定义全局环境变量。
+variables:
+  # 执行 ai-code-review 的镜像。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI 提供方。
+  AI_PROVIDER: openai
+
+  # 实际模型名。
+  AI_MODEL: gpt-5-mini
+
+  # 这里固定把比较目标分支设置为 develop。
+  # TARGET_BRANCH 是这个模板里最重要的自定义变量。
+  # 它决定 ai-code-review 到底和哪个分支做 diff。
+  TARGET_BRANCH: develop
+
+# workflow 决定 push 以外的事件要不要生成 pipeline。
+workflow:
+  rules:
+    # 只要发生 push，就创建流水线。
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - when: never
+
+local-review-against-develop:
+  # stage 指定所属阶段。
+  stage: review
+  # image 指定运行容器。
+  image: $AI_REVIEW_IMAGE
+  # allow_failure: true 适合试运行或观察期。
+  allow_failure: true
+
+  # tags 用于匹配 Runner。
+  tags:
+    - docker
+
+  # before_script 比 script 更早执行。
+  before_script:
+    # local 模式仍然需要模型访问参数。
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+
+    # 拉取 develop 分支作为比较基线。
+    # git fetch 的目的是让当前容器里拿到 origin/develop 的最新状态。
+    - 'git fetch origin "$TARGET_BRANCH"'
+
+    # 准备输出目录。
+    - 'mkdir -p review-output'
+
+    # 这些 echo 命令不会影响逻辑，只是方便看日志。
+    - 'echo "Current branch: $CI_COMMIT_REF_NAME"'
+    - 'echo "Diff target branch: $TARGET_BRANCH"'
+
+  # script 是主体逻辑。
+  script:
+    # 这里的审查对象就是：
+    # 当前分支 vs develop
+    - 'ai-code-review --local --target-branch "$TARGET_BRANCH" --output-file review-output/review-against-develop.md'
+    - 'echo "Review file: review-output/review-against-develop.md"'
+
+  # artifacts 负责把生成的 markdown 文件保存到 GitLab 页面。
+  artifacts:
+    # when: always 表示无论 job 成功还是失败，都尽量保存结果。
+    when: always
+    # paths 里列出需要保存的文件。
+    paths:
+      - review-output/review-against-develop.md
+    # expire_in 表示保留时长。
+    expire_in: 7 days
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'

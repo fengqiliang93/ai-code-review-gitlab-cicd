@@ -1,0 +1,97 @@
+# 这个模板适合“每次 commit / push 都要跑一次 review”的实验场景。
+#
+# 重要：
+# 1. 这个模板不是 MR 评论回写模式
+# 2. 它使用的是本地差异审查模式：--local
+# 3. 审查结果会保存成 artifact 文件，而不是直接写到 MR 评论区
+# 4. 这种模式更适合调试期、内测期、提示词验证期
+
+# stages 是 GitLab CI 的顶级关键字。
+# 它定义了流水线里有哪些阶段，以及这些阶段的先后顺序。
+# 这个模板只做 code review，所以只保留一个阶段：review。
+stages:
+  - review
+
+# variables 也是顶级关键字。
+# 它下面定义的是“整个流水线里的所有 job 都能读到的环境变量”。
+variables:
+  # 自定义 review 镜像。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # 你的 AI 提供方。
+  AI_PROVIDER: openai
+
+  # 你的模型名。
+  AI_MODEL: gpt-5-mini
+
+# workflow 控制“GitLab 要不要创建这条 pipeline”。
+# 它是在 job 运行前就会被 GitLab 先判断的。
+workflow:
+  # rules 是规则列表，GitLab 会从上往下匹配。
+  rules:
+    # 只要发生 push，就创建流水线。
+    # 这意味着每次提交并 push 后，都会生成一次 review。
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+
+    # 其他事件默认不创建。
+    - when: never
+
+# review-every-commit 是真正执行本地 review 的 job。
+review-every-commit:
+  # stage 表示这个 job 属于哪个阶段。
+  stage: review
+  # image 表示这个 job 在哪个容器镜像里执行。
+  image: $AI_REVIEW_IMAGE
+
+  # 这里依然建议 allow_failure: true。
+  # 原因是这种模板通常用于试运行，不建议因为 AI 审查失败直接卡住正常开发。
+  allow_failure: true
+
+  # tags 用于和 Runner 做匹配。
+  # 只有带 docker tag 的 Runner 才会接这个 job。
+  tags:
+    - docker
+
+  # before_script 里的命令会早于 script 执行。
+  # 常用于准备环境、检查变量、创建目录。
+  before_script:
+    # 本地模式不需要 GITLAB_TOKEN，因为它不回写 MR 评论区。
+    # 但仍然需要 AI_API_KEY 和 OPENAI_BASE_URL 才能调用模型服务。
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+
+    # 拉取默认分支，确保当前 job 能拿到对比基线。
+    # 这里用 git fetch 把默认分支抓到当前容器。
+    # 因为 local 模式需要本地有“比较基线”。
+    - 'git fetch origin "$CI_DEFAULT_BRANCH"'
+
+    # 创建输出目录，用来存放 review 结果文件。
+    - 'mkdir -p review-output'
+
+  # script 是这个 job 的主体逻辑。
+  script:
+    # --local 表示对本地代码差异做审查，而不是对 MR 做远程 API 审查。
+    # --target-branch 指定比较基线，通常就是默认分支 main 或 master。
+    # --output-file 表示把结果写入文件，便于作为 artifact 下载查看。
+    # 这里的 review-output/local-review.md 就是输出文件路径。
+    # 后面的 artifacts 会把它保存下来。
+    - 'ai-code-review --local --target-branch "$CI_DEFAULT_BRANCH" --output-file review-output/local-review.md'
+
+    # 补一行日志，方便你在 job 输出里快速看到结果文件路径。
+    - 'echo "Local review saved to review-output/local-review.md"'
+
+  # artifacts 用于保存 job 执行产物。
+  artifacts:
+    # when: always 表示无论 job 成功还是失败，都尽量保留结果文件。
+    when: always
+
+    # paths 指定要保存的文件路径。
+    paths:
+      - review-output/local-review.md
+
+    # expire_in 指定文件保存时长。
+    expire_in: 7 days
+
+  rules:
+    # 只要是 push 流水线，就执行。
+    - if: '$CI_PIPELINE_SOURCE == "push"'

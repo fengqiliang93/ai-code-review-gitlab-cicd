@@ -1,0 +1,50 @@
+# Runtime-compatible image for older x86_64 CPUs such as legacy VDI guests.
+# Avoid UBI 10 here because its glibc requires newer CPU features on some hosts.
+
+FROM python:3.12-slim-bookworm AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /build
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      build-essential \
+      git && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+
+# Build the project wheel, then pre-download dependency wheels so runtime
+# installation can stay simple and avoid compiler toolchains.
+RUN python -m pip install --upgrade pip build wheel && \
+    python -m build --wheel && \
+    python -m pip wheel --wheel-dir /wheelhouse dist/*.whl
+
+FROM python:3.12-slim-bookworm
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      ca-certificates \
+      git && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /wheelhouse /wheelhouse
+COPY --from=builder /build/dist /dist
+
+RUN python -m pip install --upgrade pip && \
+    python -m pip install --no-index --find-links=/wheelhouse /dist/*.whl && \
+    rm -rf /wheelhouse /dist
+
+CMD ["/bin/bash"]

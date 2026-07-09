@@ -1,0 +1,158 @@
+# 这个模板的目标是：
+# 1. 每次 push 新提交后，都触发一次 CI job
+# 2. 如果当前分支已经存在“打开中的 Merge Request”，就执行远端 review
+# 3. review 结果直接写回 GitLab MR 评论区
+# 4. 如果当前分支还没有 MR，则安全跳过
+#
+# 这份模板比 --local 模式更符合“远端仓库 code review”的目标。
+# 但它有一个前提：
+# 当前 push 的分支，必须已经存在一个打开中的 MR，
+# 否则工具不知道该把评论发到哪个 MR。
+
+# stages 用于定义流水线阶段顺序。
+# 这里只有一个阶段：review。
+stages:
+  - review
+
+# variables 定义整个流水线共享的变量。
+variables:
+  # 运行 ai-code-review 的镜像。
+  # 请改成你的自定义镜像，或者你的私有镜像仓库地址。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI_PROVIDER 指定 AI 提供方。
+  # 你的场景是 OpenAI-compatible 网关，所以通常写 openai。
+  AI_PROVIDER: openai
+
+  # AI_MODEL 指定调用的模型名。
+  # 必须改成你网关中真实可用的模型。
+  AI_MODEL: gpt-5-mini
+
+# workflow 决定“什么情况下创建整条流水线”。
+workflow:
+  # rules 是 GitLab 的条件匹配列表。
+  rules:
+    # 只要是 push 事件，就创建流水线。
+    # 这意味着每次 git push 后，都会进入这条流水线。
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+
+    # 其他事件默认不创建。
+    - when: never
+
+# remote-review-on-push 是真正执行远端 review 的 job。
+remote-review-on-push:
+  # 这个 job 属于 review 阶段。
+  stage: review
+
+  # 指定运行 job 的容器镜像。
+  image: $AI_REVIEW_IMAGE
+
+  # 试运行阶段建议允许失败，避免因为 AI 波动影响正常开发。
+  # 如果你后续要把它作为强校验，可以改成 false。
+  allow_failure: true
+
+  # tags 用于匹配 GitLab Runner。
+  # 如果你的 Runner 没有设置 tag，可以删除整个 tags 段。
+  tags:
+    - docker
+
+  # before_script 先做变量检查和上下文打印。
+  before_script:
+    # GITLAB_TOKEN 用于访问 GitLab API，以及最终把评论写回 MR。
+    - 'test -n "$GITLAB_TOKEN"'
+
+    # AI_API_KEY 是调用 AI 网关时的认证密钥。
+    - 'test -n "$AI_API_KEY"'
+
+    # OPENAI_BASE_URL 是 OpenAI-compatible 网关地址。
+    - 'test -n "$OPENAI_BASE_URL"'
+
+    # 打印一些基础上下文，方便排查。
+    - 'echo "Project ID: $CI_PROJECT_ID"'
+    - 'echo "Project Path: $CI_PROJECT_PATH"'
+    - 'echo "Branch: $CI_COMMIT_REF_NAME"'
+    - 'echo "GitLab API: $CI_API_V4_URL"'
+    - 'echo "GitLab Server: $CI_SERVER_URL"'
+    - 'echo "AI Provider: $AI_PROVIDER"'
+    - 'echo "AI Model: $AI_MODEL"'
+
+  script:
+    # 第 1 步：查询“当前分支是否已经存在打开中的 MR”。
+    #
+    # 这里使用 GitLab API：
+    # GET /projects/:id/merge_requests?state=opened&source_branch=当前分支
+    #
+    # 注意：
+    # 1. 这里不是用 --local 模式
+    # 2. 这里是在 push 流水线里，主动补齐 MR 上下文
+    # 3. 如果没找到 MR，则后面不会执行 --post
+    - |
+      # 这里用命令替换语法 $(...) 把 Python 脚本输出保存到 MR_IID 变量里。
+      MR_IID="$(
+        python3.12 - <<'PY'
+        # 下面这段 Python 脚本直接在 CI 容器里执行。
+        # 作用是请求 GitLab API，查找当前分支是否已有打开中的 MR。
+        import json
+        import os
+        import sys
+        import urllib.parse
+        import urllib.request
+
+        # CI_API_V4_URL 是 GitLab 自动注入的 API 根地址。
+        api_v4_url = os.environ["CI_API_V4_URL"]
+        # CI_PROJECT_ID 是当前项目的数字 ID。
+        project_id = os.environ["CI_PROJECT_ID"]
+        # CI_COMMIT_REF_NAME 是当前 push 的分支名。
+        source_branch = os.environ["CI_COMMIT_REF_NAME"]
+        # GITLAB_TOKEN 是你在 CI/CD Variables 里配置的访问令牌。
+        token = os.environ["GITLAB_TOKEN"]
+
+        query = urllib.parse.urlencode(
+            {
+                "state": "opened",
+                "source_branch": source_branch,
+            }
+        )
+        url = f"{api_v4_url}/projects/{project_id}/merge_requests?{query}"
+
+        # PRIVATE-TOKEN 是 GitLab API 最常见的认证头。
+        request = urllib.request.Request(
+            url,
+            headers={
+                "PRIVATE-TOKEN": token,
+            },
+        )
+
+        with urllib.request.urlopen(request, timeout=20) as response:
+            merge_requests = json.load(response)
+
+        if not merge_requests:
+            print("")
+            sys.exit(0)
+
+        # 如果同一分支存在多个打开中的 MR，默认取第一个。
+        # 正常团队流程下，这种情况很少见。
+        print(merge_requests[0]["iid"])
+        PY
+      )"
+
+      # 这里判断：如果没有查到 MR，就直接跳过当前 job。
+      if [ -z "$MR_IID" ]; then
+        echo "No opened Merge Request found for branch: $CI_COMMIT_REF_NAME"
+        echo "Skip remote review because there is no MR to post comments to."
+        exit 0
+      fi
+
+      echo "Found opened MR IID: $MR_IID"
+
+      # 第 2 步：在已经找到 MR IID 的前提下，执行远端 review 并写回 MR 评论区。
+      #
+      # 这里显式传入：
+      # 1. --project-id，告诉工具当前是哪个项目
+      # 2. --pr-number，告诉工具应该往哪个 MR 发评论
+      # 3. --post，表示把结果真正写回 GitLab
+      ai-code-review --project-id "$CI_PROJECT_PATH" --pr-number "$MR_IID" --post
+
+  rules:
+    # 只要是 push 事件，就运行这个 job。
+    - if: '$CI_PIPELINE_SOURCE == "push"'

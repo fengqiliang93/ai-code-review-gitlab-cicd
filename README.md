@@ -41,7 +41,7 @@ stages:
   - review
 
 variables:
-  AI_REVIEW_IMAGE: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
   AI_PROVIDER: openai
   AI_MODEL: gpt-5-mini
 ```
@@ -56,10 +56,12 @@ This repository includes a single-host GitLab CE and GitLab Runner deployment in
 
 1. Copy `deploy/gitlab/.env.example` to `deploy/gitlab/.env`
 2. Start GitLab and Runner with `docker compose`
-3. Build `ai-code-review/python312-uv:local` from `deploy/gitlab/Dockerfile.python312-uv`
-4. Register a runner with a `glrt-...` authentication token
-5. Set `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL` in GitLab CI/CD variables
-6. Reuse `templates/gitlab/ai-review.yml` in MR pipelines
+3. Build and push `10.100.15.9:5000/ai-code-review:compat-cpu` from `Containerfile.compat`
+4. Build `ai-code-review/python312-uv:local` from `deploy/gitlab/Dockerfile.python312-uv`
+5. Mirror the matching `gitlab-runner-helper` image first if the runner machine is offline
+6. Register a runner with a `glrt-...` authentication token
+7. Set `GITLAB_TOKEN`, `AI_API_KEY`, and `OPENAI_BASE_URL` in GitLab CI/CD variables
+8. Reuse `templates/gitlab/ai-review.yml` in MR pipelines
 
 For the full operator workflow and downstream-project instructions, see `docs/gitlab-compose.md`. The `deploy/gitlab/README.md` file is the colocated quick reference for the deployment assets.
 
@@ -81,7 +83,7 @@ jobs:
       contents: read
       pull-requests: write
     container:
-      image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+      image: 10.100.15.9:5000/ai-code-review:compat-cpu
     steps:
       - name: Run AI Review
         env:
@@ -107,7 +109,7 @@ jobs:
       contents: read
       pull-requests: write
     container:
-      image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+      image: 10.100.15.9:5000/ai-code-review:compat-cpu
     steps:
       - name: Run AI Review
         env:
@@ -124,12 +126,12 @@ This is the recommended way to use the tool locally, as it doesn't require any i
 ```bash
 # Review local changes
 podman run -it --rm -v .:/app -w /app \
-       registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest \
+       10.100.15.9:5000/ai-code-review:compat-cpu \
        ai-code-review --local
 
 # Review a remote MR
 podman run -it --rm -e GITLAB_TOKEN=$GITLAB_TOKEN -e AI_API_KEY=$AI_API_KEY \
-       registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest \
+       10.100.15.9:5000/ai-code-review:compat-cpu \
        ai-code-review group/project 123
 ```
 
@@ -399,6 +401,17 @@ automatically on every MR/PR — no extra configuration needed.
 ## 📖 Documentation
 
 - **[User Guide](docs/user-guide.md)** - Complete usage, configuration, and troubleshooting
+- **[GitLab Project Runner Setup Guide](docs/gitlab-project-runner-setup.md)** - Step-by-step setup for enabling `ai-code-review` in an existing GitLab project without instance admin access
+- **[GitLab 项目接入教程（中文）](docs/gitlab-project-runner-setup.zh-CN.md)** - 面向小白和非管理员的中文完整教程，包含页面一步一步点击说明
+- **[GitLab CI 模板总说明（中文）](docs/gitlab-ci-templates-usage.zh-CN.md)** - 面向初学者、运维和会改 CI 的同学的统一入口，讲清楚所有示例 yml 该怎么选、怎么改、怎么排障
+- **[GitLab CI diff 对象配置说明（中文）](docs/gitlab-ci-diff-targets.zh-CN.md)** - 专门解释 `--local` 模式下如何配置比较分支、如何只审查本次 push 新增内容
+- **[Review 范围与定制说明（中文）](docs/review-scope-customization.zh-CN.md)** - 解释 ai-code-review 默认 review 什么、不会 review 什么，以及如何通过 yml、配置文件、上下文、prompt 和源码来定制 review 范围
+- **[新工程仓库接入清单（中文）](docs/new-project-onboarding-checklist.zh-CN.md)** - 按项目 Maintainer、运维/平台同学、开发者三类角色拆分的新仓库接入步骤清单
+- **[`.ai_review` 目录说明（中文）](.ai_review/README.zh-CN.md)** - 解释业务仓库里 `.ai_review/config.yml` 和 `.ai_review/project.md` 分别负责什么、谁来维护、什么时候该改
+- **[`.ai_review/config.yml` 中文示例模板](.ai_review/config.yml.example.zh-CN)** - 可直接复制的中文配置样例，适合 GitLab + OpenAI-compatible 网关场景
+- **[`.ai_review/project.md` 中文示例模板](.ai_review/project.md.example.zh-CN)** - 可直接复制到任意工程仓库的项目上下文模板，用于告诉 AI 项目背景、关键模块和 review 重点
+- **[GitLab Admin Handoff Template](docs/gitlab-admin-handoff-template.md)** - Copy-paste request template for project maintainers and GitLab admins
+- **[GitLab 交接模板（中文）](docs/gitlab-admin-handoff-template.zh-CN.md)** - 可直接发给项目管理员或平台管理员的中文交接模板
 - **[Context Generator Guide](docs/context-generator.md)** - How to create context files for better reviews
 - **[Developer Guide](docs/developer-guide.md)** - Development setup, architecture, and contributing
 

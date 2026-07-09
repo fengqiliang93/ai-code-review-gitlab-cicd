@@ -1,0 +1,113 @@
+# 这个模板演示：
+# 使用 --local 模式，并尽量只审查“本次 push 新增的内容”。
+#
+# 核心思路：
+# 1. GitLab 在 push 流水线里通常会提供 CI_COMMIT_BEFORE_SHA
+# 2. 它表示“这次 push 之前的那个提交”
+# 3. 把它作为 --target-branch 传给 ai-code-review
+# 4. 工具就会主要审查：CI_COMMIT_BEFORE_SHA .. HEAD 这一段变化
+#
+# 适用场景：
+# 1. 你每次 push 都想拿到一份更聚焦的 review
+# 2. 你不想让 review 一直重复扫描整个功能分支历史
+# 3. 你希望 review 尽量围绕“这次刚提交上去的改动”
+#
+# 注意：
+# 1. 这仍然是 local 模式，不会回写 MR 评论区
+# 2. 如果一次 push 带了多个 commit，它会审查“这次 push 带来的全部新增提交”
+# 3. 如果是新分支第一次 push，CI_COMMIT_BEFORE_SHA 可能不可用，此时会退化为与默认分支比较
+
+# stages 定义阶段。
+stages:
+  - review
+
+# variables 定义全局变量。
+variables:
+  # 执行 ai-code-review 的镜像。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI 提供方。
+  AI_PROVIDER: openai
+
+  # 实际模型名。
+  AI_MODEL: gpt-5-mini
+
+  # 建议关闭浅克隆。
+  # 原因：如果历史过浅，CI 容器里可能拿不到 CI_COMMIT_BEFORE_SHA 对应的提交。
+  # GIT_DEPTH 是 GitLab CI 常见变量。
+  # 这里设为 0，表示尽量拉完整历史，避免拿不到 before SHA。
+  GIT_DEPTH: "0"
+
+# workflow 控制只在 push 事件下创建 pipeline。
+workflow:
+  rules:
+    # 只要是 push 事件，就创建流水线。
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - when: never
+
+local-review-this-push-only:
+  stage: review
+  image: $AI_REVIEW_IMAGE
+
+  # 试运行阶段建议允许失败，避免影响正常开发节奏。
+  allow_failure: true
+
+  tags:
+    - docker
+
+  # before_script 负责环境检查和日志打印。
+  before_script:
+    # local 模式不要求 GITLAB_TOKEN，但仍然要求模型访问参数。
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+
+    # 创建输出目录，用于保存 review 结果。
+    - 'mkdir -p review-output'
+
+    # 打印上下文，方便排查。
+    - 'echo "Current branch: $CI_COMMIT_REF_NAME"'
+    - 'echo "Current commit: $CI_COMMIT_SHA"'
+    - 'echo "Before commit: ${CI_COMMIT_BEFORE_SHA:-<empty>}"'
+    - 'echo "Default branch: $CI_DEFAULT_BRANCH"'
+
+  # script 使用多行 shell。
+  # GitLab 会把这整个块当成一个连续脚本执行。
+  script:
+    - |
+      # ZERO_SHA 是 GitLab 在某些特殊场景下会给出的“空 SHA”占位值。
+      ZERO_SHA="0000000000000000000000000000000000000000"
+
+      # 正常 push 流水线下，CI_COMMIT_BEFORE_SHA 表示本次 push 之前的提交。
+      # 这样可以让 review 更接近“只看这次 push 新增的内容”。
+      # if 条件成立时，表示 GitLab 给出了有效的 before SHA。
+      if [ -n "${CI_COMMIT_BEFORE_SHA:-}" ] && [ "$CI_COMMIT_BEFORE_SHA" != "$ZERO_SHA" ]; then
+        TARGET_REV="$CI_COMMIT_BEFORE_SHA"
+        echo "Review this push range: $CI_COMMIT_BEFORE_SHA .. $CI_COMMIT_SHA"
+      else
+        # 第一次 push 新分支等场景下，before SHA 可能是全 0。
+        # 这种情况下退化为：当前分支 vs 默认分支。
+        TARGET_REV="$CI_DEFAULT_BRANCH"
+        echo "CI_COMMIT_BEFORE_SHA is unavailable, fallback to default branch: $CI_DEFAULT_BRANCH"
+        git fetch origin "$CI_DEFAULT_BRANCH"
+      fi
+
+      # 关键点：
+      # 这里把 TARGET_REV 传给 --target-branch。
+      # 当 TARGET_REV 是 CI_COMMIT_BEFORE_SHA 时，效果接近于“只审查这次 push 的新增内容”。
+      # ai-code-review 这里仍然使用 --local。
+      # 只是把比较基线从固定分支换成了本次 push 之前的那个提交。
+      ai-code-review --local --target-branch "$TARGET_REV" --output-file review-output/review-this-push-only.md
+
+      echo "Review file: review-output/review-this-push-only.md"
+
+  artifacts:
+    # 无论成功或失败，都尽量保留输出文件。
+    when: always
+    # paths 指定需要保存的结果文件。
+    paths:
+      - review-output/review-this-push-only.md
+    # expire_in 指定产物保留多久。
+    expire_in: 7 days
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'

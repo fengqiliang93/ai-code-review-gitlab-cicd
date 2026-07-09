@@ -1,0 +1,166 @@
+# 这个模板适合“新项目从 0 到 1 建完整流水线”。
+# 它同时演示：
+# 1. MR 触发时执行 test / build / review
+# 2. 默认分支 push 时执行 test / build / deploy
+# 3. AI review 只在 MR 场景执行
+
+# stages 定义流水线阶段的全局顺序。
+# 顺序非常重要：前面的阶段全部通过后，后面的阶段才会开始。
+stages:
+  - test
+  - build
+  - review
+  - deploy
+
+# default 定义所有 job 默认继承的公共配置。
+default:
+  # interruptible: true 表示如果同一分支来了新流水线，旧流水线可以被中断。
+  # 这在频繁 push 的项目里很有用，可以减少资源浪费。
+  interruptible: true
+
+# variables 定义整个流水线共享的变量。
+variables:
+  # 审查镜像。改成你的自定义镜像名或私有仓库地址。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI 提供方。你当前是 OpenAI-compatible 网关，所以使用 openai。
+  AI_PROVIDER: openai
+
+  # AI 模型名。必须改成你环境里的真实模型名。
+  AI_MODEL: gpt-5-mini
+
+# workflow 决定什么条件下“生成整条流水线”。
+# 如果 workflow 不通过，后面的 job 连出现都不会出现。
+workflow:
+  rules:
+    # Merge Request 打开、更新时，生成流水线。
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+    # 默认分支收到 push 时，也生成流水线。
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
+
+    # 其他情况默认不创建。
+    - when: never
+
+# unit-test 演示基础测试 job。
+unit-test:
+  # 这个 job 位于 test 阶段。
+  stage: test
+
+  # 这里用一个通用基础镜像演示。
+  # 实际项目中，请换成你的测试环境镜像。
+  image: python:3.12-slim
+
+  # tags 用来匹配可执行这个 job 的 Runner。
+  tags:
+    - docker
+
+  # script 里写测试命令。
+  script:
+    # 下面三行只是示意，请替换成你的真实测试命令。
+    - 'python --version'
+    - 'echo "Run unit tests here"'
+    - 'echo "pytest -q"'
+
+  # rules 控制这个 job 在何时运行。
+  rules:
+    # MR 时运行测试。
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+    # 默认分支 push 时也运行测试。
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
+
+# build-artifact 演示构建 job。
+build-artifact:
+  # build-artifact 是构建阶段的示例 job。
+  stage: build
+  image: alpine:3.22
+  tags:
+    - docker
+
+  script:
+    # 下面命令只是示意。
+    # 真实项目中可替换为 docker build、npm build、mvn package 等。
+    - 'mkdir -p dist'
+    - 'echo "build output" > dist/build.txt'
+
+  # artifacts 表示把文件作为流水线产物保存。
+  artifacts:
+    # paths 指定要保存的文件或目录。
+    paths:
+      - dist/
+
+    # expire_in 指定这些产物保留多久。
+    expire_in: 7 days
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
+
+# 这是 review 阶段的公共模板。
+.ai-review-base:
+  # 这是 review 阶段的隐藏模板。
+  stage: review
+  image: $AI_REVIEW_IMAGE
+  allow_failure: true
+  tags:
+    - docker
+
+  # before_script 用于校验 review 所需变量是否都已配置。
+  before_script:
+    # test -n 的意思是：变量非空时才算通过。
+    - 'test -n "$GITLAB_TOKEN"'
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+    - 'echo "Project: $CI_PROJECT_PATH"'
+    - 'echo "MR IID: $CI_MERGE_REQUEST_IID"'
+
+  script:
+    # 把审查结果写回 MR 评论区。
+    - 'ai-code-review --post'
+
+# mr-auto-review 是自动 MR review。
+mr-auto-review:
+  extends: .ai-review-base
+
+  # needs 用来声明依赖关系。
+  # 表示 review 要等指定 job 完成后再执行。
+  needs:
+    - unit-test
+    - build-artifact
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# mr-manual-review 是手动补跑版 review。
+mr-manual-review:
+  extends: .ai-review-base
+  # manual 版通常用于补跑或人工确认后再跑。
+  needs:
+    - unit-test
+    - build-artifact
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+      allow_failure: true
+
+# deploy-prod 演示部署 job。
+deploy-prod:
+  stage: deploy
+  image: alpine:3.22
+  tags:
+    - docker
+
+  script:
+    # 这里一定要替换成你的真实部署逻辑。
+    - 'echo "Deploy to production here"'
+
+  rules:
+    # 只有默认分支 push 才允许部署。
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
+
+      # 这里设为 manual，避免每次主分支提交后自动部署。
+      when: manual
+
+      # 手动部署失败仍然会把 job 标红，这是正常的。
+      allow_failure: false

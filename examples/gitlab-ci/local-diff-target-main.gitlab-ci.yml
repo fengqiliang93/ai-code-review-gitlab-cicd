@@ -1,0 +1,78 @@
+# 这个模板演示：
+# 使用 --local 模式，并固定把 diff 比较对象设置为 main 分支。
+#
+# 适用场景：
+# 1. 默认分支就是 main
+# 2. 所有功能分支都希望统一和 main 比较
+# 3. 你想在每次 push 后自动生成一份本地 diff review 结果
+
+# stages 定义流水线阶段。
+stages:
+  - review
+
+# variables 是全局变量区。
+variables:
+  # 执行 ai-code-review 的镜像。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI 提供方。
+  AI_PROVIDER: openai
+
+  # 实际模型名。
+  AI_MODEL: gpt-5-mini
+
+  # 这里直接把比较目标分支写死为 main。
+  # TARGET_BRANCH 决定 local 模式和哪个分支做比较。
+  TARGET_BRANCH: main
+
+# workflow 控制 pipeline 只在 push 事件下创建。
+workflow:
+  rules:
+    # 只要发生 push，就创建流水线。
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - when: never
+
+local-review-against-main:
+  # stage 表示当前 job 属于 review 阶段。
+  stage: review
+  # image 指定使用哪个容器运行。
+  image: $AI_REVIEW_IMAGE
+  allow_failure: true
+
+  tags:
+    - docker
+
+  # before_script 用于准备执行环境。
+  before_script:
+    # local 模式不回写 MR，所以不需要 GITLAB_TOKEN。
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+
+    # 拉取目标分支，确保容器里有 main 的最新代码可供比较。
+    # git fetch 会把目标分支抓到本地，供 diff 计算使用。
+    - 'git fetch origin "$TARGET_BRANCH"'
+
+    # 准备输出目录。
+    - 'mkdir -p review-output'
+
+    # 打印上下文，便于排查。
+    - 'echo "Current branch: $CI_COMMIT_REF_NAME"'
+    - 'echo "Diff target branch: $TARGET_BRANCH"'
+
+  # script 是 review 的主体命令。
+  script:
+    # 关键点就在这里：
+    # --target-branch "$TARGET_BRANCH"
+    # 也就是“当前分支 vs main”。
+    - 'ai-code-review --local --target-branch "$TARGET_BRANCH" --output-file review-output/review-against-main.md'
+    - 'echo "Review file: review-output/review-against-main.md"'
+
+  # artifacts 会把结果文件保存到流水线产物中。
+  artifacts:
+    when: always
+    paths:
+      - review-output/review-against-main.md
+    expire_in: 7 days
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'

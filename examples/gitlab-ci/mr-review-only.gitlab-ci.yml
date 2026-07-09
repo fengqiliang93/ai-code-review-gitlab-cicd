@@ -1,0 +1,110 @@
+# 这个模板适合“第一次接入 ai-code-review”。
+# 核心目标：
+# 1. 只在 Merge Request 场景触发
+# 2. 不影响现有测试 / 构建 / 部署
+# 3. 自动写回 MR 评论区
+
+# stages 用来定义流水线阶段顺序。
+# 这里只有一个阶段：review。
+stages:
+  - review
+
+# variables 用来定义整个流水线都可见的变量。
+# 这些值可以直接写在文件里，也可以在 GitLab CI/CD Variables 页面里覆盖。
+variables:
+  # AI_REVIEW_IMAGE 指定运行 ai-code-review 的容器镜像。
+  # 如果 Runner 能直接读取本机 Docker 镜像，可以写本地镜像名。
+  # 如果 Runner 需要从镜像仓库拉取，请改成私有仓库地址。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI_PROVIDER 指定 AI 提供方。
+  # 你的场景是 OpenAI-compatible 网关，所以这里写 openai。
+  AI_PROVIDER: openai
+
+  # AI_MODEL 指定实际调用的模型名。
+  # 必须改成你网关中真实可用的模型名。
+  AI_MODEL: gpt-5-mini
+
+# workflow 用来控制“什么事件会创建这条流水线”。
+workflow:
+  # rules 是规则列表，按从上到下顺序匹配。
+  rules:
+    # 只有当流水线来源是 merge_request_event 时，才创建流水线。
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+    # 其他所有情况都不创建流水线。
+    - when: never
+
+# 这是一个隐藏模板 job。
+# 以 . 开头的 job 不会直接执行，只会被其他 job 复用。
+.ai-review-base:
+  # stage 指定这个 job 属于哪个阶段。
+  stage: review
+
+  # image 指定这个 job 使用哪个容器镜像运行。
+  image: $AI_REVIEW_IMAGE
+
+  # allow_failure 表示：即使 AI 审查失败，也不要让整个流水线变红。
+  # 试运行阶段建议保留，等稳定后再决定是否改成 false。
+  allow_failure: true
+
+  # tags 用来匹配 GitLab Runner。
+  # 只有带有相同 tag 的 Runner 才会接这个 job。
+  # 如果你的 Runner 没配 tag，可以删除整个 tags 段。
+  tags:
+    - docker
+
+  # before_script 会在 script 前执行。
+  # 这里主要做环境检查，避免变量缺失时到了中途才失败。
+  before_script:
+    # GITLAB_TOKEN 用于把 review 回写到 MR 评论区。
+    - 'test -n "$GITLAB_TOKEN"'
+
+    # AI_API_KEY 是调用 AI 网关时的认证密钥。
+    - 'test -n "$AI_API_KEY"'
+
+    # OPENAI_BASE_URL 是 OpenAI-compatible 网关地址。
+    - 'test -n "$OPENAI_BASE_URL"'
+
+    # 这些 echo 只是为了排查问题时更容易看日志。
+    - 'echo "Project: $CI_PROJECT_PATH"'
+    - 'echo "MR IID: $CI_MERGE_REQUEST_IID"'
+    - 'echo "AI Provider: $AI_PROVIDER"'
+    - 'echo "AI Model: $AI_MODEL"'
+    - 'echo "OpenAI Base URL: $OPENAI_BASE_URL"'
+
+  # script 是 job 的核心执行命令。
+  script:
+    # --post 表示：把审查结果直接发回 GitLab MR 评论区。
+    # 在 MR 流水线里，项目路径和 MR 编号会自动从 GitLab 环境变量读取。
+    - 'ai-code-review --post'
+
+# mr-auto-review 是自动执行的 MR review job。
+mr-auto-review:
+  # extends 表示继承上面的隐藏模板。
+  extends: .ai-review-base
+
+  # rules 决定这个 job 在什么条件下执行。
+  rules:
+    # 只要是 MR 流水线，就自动运行。
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# mr-manual-review 是手动触发的 MR review job。
+# 它适合这些场景：
+# 1. 你换了模型，想重跑一次
+# 2. 你修了网关问题，想手动再试一次
+# 3. 自动 review 已经跑过，但你还想补跑一次
+mr-manual-review:
+  # 继承公共模板。
+  extends: .ai-review-base
+
+  # rules 里除了 if，还额外用了 when 和 allow_failure。
+  rules:
+    # 仍然要求处于 MR 流水线。
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+      # when: manual 表示这个 job 不自动执行，而是在 GitLab 页面提供一个手动按钮。
+      when: manual
+
+      # allow_failure: true 表示手动任务失败也不阻塞整个流水线。
+      allow_failure: true

@@ -18,13 +18,24 @@ docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml
 docker build -f deploy/gitlab/Dockerfile.python312-uv -t ai-code-review/python312-uv:local .
 ```
 
-4. Wait for GitLab readiness before proceeding. `/-/health` is only a lightweight liveness check.
+4. If the runner machine cannot access the public internet, mirror the helper image that matches the runner version and architecture:
+
+```bash
+docker pull registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v18.8.0
+docker tag registry.gitlab.com/gitlab-org/gitlab-runner/gitlab-runner-helper:x86_64-v18.8.0 \
+  10.100.15.9:5000/gitlab/gitlab-runner-helper:x86_64-v18.8.0
+docker push 10.100.15.9:5000/gitlab/gitlab-runner-helper:x86_64-v18.8.0
+```
+
+The helper image version must match the GitLab Runner version exactly.
+
+5. Wait for GitLab readiness before proceeding. `/-/health` is only a lightweight liveness check.
 
 ```bash
 curl -f http://192.168.1.10:8929/-/readiness
 ```
 
-5. Wait until the GitLab web UI loads successfully in your browser, then fetch the initial root password:
+6. Wait until the GitLab web UI loads successfully in your browser, then fetch the initial root password:
 
 ```bash
 docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml \
@@ -46,6 +57,14 @@ docker compose --env-file deploy/gitlab/.env -f deploy/gitlab/docker-compose.yml
 export GITLAB_URL=http://192.168.1.10:8929
 export RUNNER_AUTHENTICATION_TOKEN=glrt-xxxxxxxxxxxxxxxx
 bash deploy/gitlab/register-runner.sh
+```
+
+`register-runner.sh` already passes `runner.template.toml` through `--template-config`. That is how `pull_policy = ["if-not-present"]` is applied. GitLab Runner does not expose a standalone `register` flag for Docker `pull_policy`.
+
+For offline deployments, also set `helper_image` in the runner template or generated `config.toml`, for example:
+
+```toml
+helper_image = "10.100.15.9:5000/gitlab/gitlab-runner-helper:x86_64-v18.8.0"
 ```
 
 ## Verify

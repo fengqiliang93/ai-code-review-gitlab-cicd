@@ -1,0 +1,93 @@
+# 这个模板演示：
+# 使用 --local 模式，并根据当前分支名动态决定 diff 比较对象。
+#
+# 示例规则：
+# 1. release/* 分支 -> 对比 main
+# 2. feature/* 分支 -> 对比 develop
+# 3. 其他分支 -> 默认对比 main
+#
+# 适用场景：
+# 1. 团队有明确的分支命名规范
+# 2. 不同类型的分支需要不同的 review 基线
+# 3. 希望一个模板兼容多种开发流程
+
+# stages 仍然只有 review 一个阶段。
+stages:
+  - review
+
+# variables 用于定义所有 job 可见的全局变量。
+variables:
+  # 执行 ai-code-review 的镜像。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI 提供方。
+  AI_PROVIDER: openai
+
+  # 实际模型名。
+  AI_MODEL: gpt-5-mini
+
+# workflow 控制只有 push 事件才创建 pipeline。
+workflow:
+  rules:
+    # 每次 push 都创建流水线。
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+    - when: never
+
+local-review-with-dynamic-target:
+  # stage 表示阶段名。
+  stage: review
+  # image 表示在哪个镜像中执行命令。
+  image: $AI_REVIEW_IMAGE
+  allow_failure: true
+
+  tags:
+    - docker
+
+  # before_script 做前置准备。
+  before_script:
+    # local 模式同样需要访问模型服务，因此要检查这两个变量。
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+    # 创建输出目录，避免后面输出文件时报错。
+    - 'mkdir -p review-output'
+
+  script:
+    # 这里用 shell 逻辑根据分支名动态设置 TARGET_BRANCH。
+    # GitLab 会把当前分支名放进 CI_COMMIT_REF_NAME 环境变量。
+    # case ... esac 是 shell 的分支匹配语法。
+    - |
+      case "$CI_COMMIT_REF_NAME" in
+        # 分支名以 release/ 开头时，TARGET_BRANCH 设为 main。
+        release/*)
+          TARGET_BRANCH="main"
+          ;;
+        # 分支名以 feature/ 开头时，TARGET_BRANCH 设为 develop。
+        feature/*)
+          TARGET_BRANCH="develop"
+          ;;
+        # 其他所有分支走兜底规则，默认对比 main。
+        *)
+          TARGET_BRANCH="main"
+          ;;
+      esac
+
+      echo "Current branch: $CI_COMMIT_REF_NAME"
+      echo "Selected diff target branch: $TARGET_BRANCH"
+
+      # 拉取被选中的目标分支，确保本地有最新基线。
+      git fetch origin "$TARGET_BRANCH"
+
+      # 执行 local review。
+      ai-code-review --local --target-branch "$TARGET_BRANCH" --output-file review-output/review-dynamic-target.md
+
+      echo "Review file: review-output/review-dynamic-target.md"
+
+  # artifacts 用于保存 markdown 审查结果。
+  artifacts:
+    when: always
+    paths:
+      - review-output/review-dynamic-target.md
+    expire_in: 7 days
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push"'

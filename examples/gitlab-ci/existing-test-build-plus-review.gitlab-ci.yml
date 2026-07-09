@@ -1,0 +1,128 @@
+# 这个模板适合“项目已经有测试和构建，现在只想补 review”。
+# 它不是最复杂的完整版，而是更偏向“平滑加一层 AI 审查”。
+
+# stages 定义流水线阶段顺序。
+# 这里先跑 test，再跑 build，最后追加 review。
+stages:
+  - test
+  - build
+  - review
+
+# variables 是全局变量区。
+# 所有 job 默认都能读取这些变量。
+variables:
+  # 你的自定义 ai-code-review 镜像。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # 你的 AI 提供方。OpenAI-compatible 网关通常写 openai。
+  AI_PROVIDER: openai
+
+  # 你的实际模型名。
+  AI_MODEL: gpt-5-mini
+
+# workflow 决定“整条 pipeline 是否会被 GitLab 创建”。
+workflow:
+  # rules 是条件列表。
+  rules:
+    # MR 流水线创建。
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+    # 默认分支 push 流水线也创建。
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
+
+    # 其他情况不创建。
+    - when: never
+
+# existing-unit-test 表示“你已有的测试 job”。
+# 这里是示意版，请替换成项目真实测试命令。
+existing-unit-test:
+  # stage 说明 job 所属阶段。
+  stage: test
+  # image 指定执行容器。
+  image: python:3.12-slim
+  # tags 用于匹配 Runner。
+  tags:
+    - docker
+  # script 是这个测试 job 的主体命令。
+  script:
+    - 'python --version'
+    - 'echo "Replace with your real test command"'
+
+  # rules 控制这个 job 在哪些情况下出现。
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
+
+# existing-build 表示“你已有的构建 job”。
+# 同样是示意版，请替换成真实构建命令。
+existing-build:
+  stage: build
+  image: alpine:3.22
+  tags:
+    - docker
+  # 这里的 script 只是示意，你应该改成真实构建命令。
+  script:
+    - 'mkdir -p build-output'
+    - 'echo "Replace with your real build command" > build-output/readme.txt'
+
+  # artifacts 表示把构建输出保存成流水线产物。
+  artifacts:
+    # paths 列出要保存的文件或目录。
+    paths:
+      - build-output/
+    # expire_in 表示保留时长。
+    expire_in: 7 days
+
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH'
+
+# review-template 是 review job 的公共模板。
+# 以 . 开头表示“隐藏模板 job”，不会单独运行，只会被别人 extends。
+.review-template:
+  stage: review
+  image: $AI_REVIEW_IMAGE
+  allow_failure: true
+  tags:
+    - docker
+
+  # before_script 用来做 review 前的变量校验。
+  before_script:
+    # 这 3 个变量是 MR 评论回写场景下最关键的变量。
+    - 'test -n "$GITLAB_TOKEN"'
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+
+  # script 是实际 review 命令。
+  script:
+    # 使用 --post 将结果写回 MR 评论区。
+    - 'ai-code-review --post'
+
+# mr-auto-review 是自动 review job。
+mr-auto-review:
+  # extends 表示复用上面的隐藏模板。
+  extends: .review-template
+
+  # needs 表示：先等测试和构建完成，再做 review。
+  needs:
+    - existing-unit-test
+    - existing-build
+
+  # rules 只保留 MR 自动 review。
+  rules:
+    # 只在 MR 场景自动触发。
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+# mr-manual-review 是手动补跑版。
+mr-manual-review:
+  extends: .review-template
+  # 这里同样依赖前面的测试和构建 job。
+  needs:
+    - existing-unit-test
+    - existing-build
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      # when: manual 表示 GitLab 页面上会出现“手动运行”按钮。
+      when: manual
+      # allow_failure: true 表示手动补跑失败也不阻塞整体流水线。
+      allow_failure: true

@@ -6,7 +6,12 @@
 
   [runners.docker]
     image = "registry.access.redhat.com/ubi10/ubi-minimal:latest"
+    # gitlab-runner register has no direct --docker-pull-policy flag.
+    # The register script injects this template through --template-config.
     pull_policy = ["if-not-present"]
+    # For offline or LAN-only deployments, mirror the exact helper image that
+    # matches the runner version and architecture, then uncomment this line.
+    # helper_image = "10.100.15.9:5000/gitlab/gitlab-runner-helper:x86_64-v18.8.0"
     privileged = false
     disable_cache = false
     volumes = ["/cache", "/var/run/docker.sock:/var/run/docker.sock"]

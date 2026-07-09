@@ -1,0 +1,104 @@
+# 这个模板用于“每次 push 新提交后，都自动触发一次 review”。
+#
+# 适用场景：
+# 1. 你在内网测试 ai-code-review 的稳定性
+# 2. 你在调试 AI 网关、模型名、提示词
+# 3. 你希望每次 push 后都生成一份审查结果
+#
+# 重要限制：
+# 1. 这是 push 流水线模板，不依赖 Merge Request
+# 2. 因为没有 MR 上下文，所以默认不能把结果写回 MR 评论区
+# 3. 它使用 --local 模式，把 review 结果保存为 artifact 文件
+
+# stages 定义流水线阶段顺序。
+# 这里只有一个阶段：review。
+stages:
+  - review
+
+# variables 定义全局变量。
+variables:
+  # 运行 ai-code-review 的镜像。
+  # 改成你的自定义镜像，或者你的私有镜像仓库地址。
+  AI_REVIEW_IMAGE: 10.100.15.9:5000/ai-code-review:compat-cpu
+
+  # AI 提供方。
+  # OpenAI-compatible 网关场景一般写 openai。
+  AI_PROVIDER: openai
+
+  # 真实模型名。
+  # 必须改成你网关支持的模型。
+  AI_MODEL: gpt-5-mini
+
+# workflow 控制整条流水线在什么事件下被创建。
+workflow:
+  # rules 由 GitLab 在创建 pipeline 之前判断。
+  rules:
+    # 只要触发的是 push 事件，就创建流水线。
+    # 这意味着每次 git push 后都会跑一次 review。
+    - if: '$CI_PIPELINE_SOURCE == "push"'
+
+    # 其他事件一律不创建。
+    - when: never
+
+# push-review-on-every-commit 是真正执行 review 的 job。
+push-review-on-every-commit:
+  # 所属阶段。
+  stage: review
+
+  # 使用 ai-code-review 镜像执行。
+  image: $AI_REVIEW_IMAGE
+
+  # 建议在试运行阶段允许失败，避免因为 review 波动影响正常开发。
+  allow_failure: true
+
+  # tags 用于匹配 Runner。
+  # 如果你的 Runner 没配 tag，可以删掉整个 tags 段。
+  tags:
+    - docker
+
+  # before_script 负责准备本地 diff 所需环境。
+  before_script:
+    # 本模板不是 MR 回写模式，因此不要求 GITLAB_TOKEN。
+    # 但仍然必须具备 AI 访问相关变量。
+    - 'test -n "$AI_API_KEY"'
+    - 'test -n "$OPENAI_BASE_URL"'
+
+    # 拉取默认分支，作为本地 diff 的比较基线。
+    # 当前 job 容器里如果没有默认分支，就需要 fetch 一次。
+    - 'git fetch origin "$CI_DEFAULT_BRANCH"'
+
+    # 创建输出目录，用于保存 review 文件。
+    - 'mkdir -p review-output'
+
+    # 打印一些上下文，便于日志排查。
+    - 'echo "Project: $CI_PROJECT_PATH"'
+    - 'echo "Branch: $CI_COMMIT_REF_NAME"'
+    - 'echo "Default Branch: $CI_DEFAULT_BRANCH"'
+    - 'echo "AI Provider: $AI_PROVIDER"'
+    - 'echo "AI Model: $AI_MODEL"'
+
+  # script 是实际执行审查命令的位置。
+  script:
+    # --local 表示使用本地变更评审模式。
+    # --target-branch 指定与哪个分支做比较，通常就是默认分支。
+    # --output-file 指定审查结果输出到文件。
+    - 'ai-code-review --local --target-branch "$CI_DEFAULT_BRANCH" --output-file review-output/push-review.md'
+
+    # 追加一行日志，方便你在 Job 输出中快速看到结果文件。
+    - 'echo "Review file: review-output/push-review.md"'
+
+  # artifacts 用于把结果文件保存在 GitLab Pipeline 页面供下载查看。
+  artifacts:
+    # when: always 表示无论 job 成功或失败，都尽量保留输出文件。
+    when: always
+
+    # paths 指定需要保存的文件。
+    paths:
+      - review-output/push-review.md
+
+    # 结果文件保留时长。
+    expire_in: 7 days
+
+  rules:
+    # 再次限制：只有 push 事件才执行这个 job。
+    - if: '$CI_PIPELINE_SOURCE == "push"'

@@ -180,7 +180,7 @@ stages:
 
 ai-code-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   variables:
     AI_PROVIDER: openai
     AI_MODEL: gpt-5-mini
@@ -215,7 +215,7 @@ jobs:
       contents: read
       pull-requests: write
     container:
-      image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+      image: 10.100.15.9:5000/ai-code-review:compat-cpu
     steps:
       - name: Run AI Review
         env:
@@ -244,7 +244,7 @@ jobs:
       contents: read
       pull-requests: write
     container:
-      image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+      image: 10.100.15.9:5000/ai-code-review:compat-cpu
     steps:
       - name: Run AI Review
         env:
@@ -897,7 +897,7 @@ ai-code-review --test-skip-only project/123
 ```yaml
 ai-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   variables:
     AI_API_KEY: $GEMINI_API_KEY
   script:
@@ -1000,7 +1000,7 @@ Simply provide the URL where your certificate can be downloaded:
 ```yaml
 ai-code-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   variables:
     AI_API_KEY: $GEMINI_API_KEY
     # SSL configuration - automatic download
@@ -1025,7 +1025,7 @@ ai-code-review:
 ```yaml
 ai-code-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   variables:
     AI_API_KEY: $GEMINI_API_KEY
     # SSL configuration for internal GitLab
@@ -1043,7 +1043,7 @@ ai-code-review:
 ```yaml
 ai-code-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   variables:
     AI_API_KEY: $GEMINI_API_KEY
     # CAUTION: Only for development - disables SSL verification
@@ -1071,7 +1071,7 @@ test:
 # AI Code Review
 ai-code-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   variables:
     AI_API_KEY: $GEMINI_API_KEY
     LANGUAGE_HINT: python
@@ -1490,7 +1490,7 @@ ai-code-review group/project 123 --no-mr-summary --post
 ```yaml
 ai-code-review:
   stage: code-review
-  image: registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+  image: 10.100.15.9:5000/ai-code-review:compat-cpu
   variables:
     AI_API_KEY: $GEMINI_API_KEY
     LANGUAGE_HINT: python

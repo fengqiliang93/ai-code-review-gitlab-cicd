@@ -1,4 +1,4 @@
-FROM registry.gitlab.com/redhat/edge/ci-cd/ai-code-review:latest
+FROM 10.100.15.9:5000/ai-code-review:compat-cpu
 
 COPY --from=quay.io/automotive-toolchain/python3-uv:latest /usr/local/bin/uv /usr/local/bin/uv
 COPY --from=quay.io/automotive-toolchain/python3-uv:latest /usr/local/bin/uvx /usr/local/bin/uvx

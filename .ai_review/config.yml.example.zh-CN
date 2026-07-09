@@ -1,0 +1,207 @@
+# AI Code Review 中文配置示例
+# 使用方式：
+# 1. 复制本文件为 .ai_review/config.yml
+# 2. 按项目实际情况修改
+# 3. 敏感信息（如 token / API key）优先放到 GitLab CI/CD Variables，不建议直接写进配置文件
+#
+# 配置优先级：
+# CLI 参数 > 环境变量 > .ai_review/config.yml > 默认值
+#
+# 适用场景：
+# - 自建 GitLab
+# - OpenAI-compatible 网关
+# - 希望控制 review 范围、输出风格、跳过规则
+
+# ==============================================================================
+# 平台配置
+# ==============================================================================
+
+# 平台类型：
+# - gitlab：GitLab / GitLab CE / GitLab EE
+# - github：GitHub
+# - forgejo：Forgejo
+# - local：本地仓库 diff 模式
+platform_provider: gitlab
+
+# GitLab 地址。
+# 自建 GitLab 时请改成你自己的地址。
+gitlab_url: http://gitlab.example.internal
+
+# GitHub / Forgejo 地址一般只有在对应平台使用时才需要改。
+github_url: https://api.github.com
+forgejo_url: https://codeberg.org/api/v1
+
+# 不建议把令牌直接写在这里。
+# 推荐在 GitLab CI/CD Variables 或本地环境变量里配置：
+# - GITLAB_TOKEN
+# - GITHUB_TOKEN
+# - FORGEJO_TOKEN
+#
+# gitlab_token: glpat-xxxxxxxx
+
+# ==============================================================================
+# AI 提供方配置
+# ==============================================================================
+
+# 你的场景如果是 OpenAI-compatible 网关，通常这样配置：
+ai_provider: openai
+
+# 改成你网关里真实支持的模型名。
+ai_model: gpt-5-mini
+
+# OpenAI-compatible 网关地址。
+# 例如：
+# http://10.0.0.10:18181/v1
+openai_base_url: http://ai-gateway.internal:18181/v1
+
+# 同样不建议把 AI key 直接写在这里。
+# 推荐通过环境变量 AI_API_KEY 注入。
+# ai_api_key: sk-xxxxxxxx
+
+# 温度越低，输出越稳定、越保守。
+# code review 一般推荐 0.0 ~ 0.2。
+temperature: 0.1
+
+# 模型输出 token 上限。
+max_tokens: 8000
+
+# 调用 AI 网关的 HTTP 超时时间（秒）。
+http_timeout: 5.0
+
+# ==============================================================================
+# review 范围控制
+# ==============================================================================
+
+# 最多处理多少个文件。
+# 适合控制超大 MR 的 review 成本。
+max_files: 100
+
+# 如果你希望进一步限制 diff 输入体积，可取消注释：
+# max_chars: 80000
+
+# 下载完整 diff 的超时设置（秒）。
+diff_download_timeout: 30
+
+# exclude_patterns 用于排除不值得 AI review 的文件。
+# 这是最常用的“范围收缩”手段之一。
+exclude_patterns:
+  - "*.lock"              # lock 文件通常噪音较大
+  - "package-lock.json"
+  - "yarn.lock"
+  - "pnpm-lock.yaml"
+  - "poetry.lock"
+  - "*.min.js"            # 压缩产物通常不适合 review
+  - "*.min.css"
+  - "*.map"
+  - "node_modules/**"
+  - "**/node_modules/**"
+  - "dist/**"
+  - "build/**"
+  - "generated/**"
+  - "coverage/**"
+  - "*.egg-info/**"
+
+# ==============================================================================
+# 上下文配置（强烈推荐）
+# ==============================================================================
+
+# 是否启用项目上下文文件。
+# 启用后，AI 会把 .ai_review/project.md 一起作为 review 的背景信息。
+enable_project_context: true
+
+# 项目上下文文件路径。
+project_context_file: .ai_review/project.md
+
+# 团队上下文文件，可用于统一规范、架构约束、安全要求。
+# 可以是本地路径，也可以是 URL。
+# team_context_file: https://gitlab.example.com/org/standards/-/raw/main/review.md
+
+# ==============================================================================
+# 输出风格控制
+# ==============================================================================
+
+# 是否包含 MR Summary。
+# true：
+#   输出更完整，适合管理者 / 评审者快速浏览
+# false：
+#   更聚焦技术问题，适合想看纯代码意见的人
+include_mr_summary: true
+
+# ==============================================================================
+# Review 上下文与评论去重
+# ==============================================================================
+
+# 是否加载历史 review / 评论上下文。
+# 开启后，工具更容易避免重复提已处理过的问题。
+enable_review_context: true
+
+# 是否启用“两阶段评论摘要预处理”。
+# 开启后，会先压缩历史评论，再进入主 review。
+enable_review_synthesis: true
+
+# 评论摘要阶段的最大输出 token。
+synthesis_max_tokens: 2000
+
+# ==============================================================================
+# Skip Review（自动跳过不值得审查的改动）
+# ==============================================================================
+
+skip_review:
+  # 是否启用自动跳过机制。
+  enabled: true
+
+  # 是否跳过依赖升级类 PR / MR。
+  skip_dependency_updates: true
+
+  # 是否跳过纯文档改动。
+  # 如果你不想对 README / docs 反复 review，可设为 true。
+  skip_documentation_only: false
+
+  # 是否跳过 bot 作者发起的改动。
+  skip_bot_authors: true
+
+  # 是否跳过 Draft / WIP 状态的 MR。
+  skip_draft_prs: true
+
+  # 标题或描述中出现这些关键词时，自动跳过 review。
+  keywords:
+    - "[skip review]"
+    - "[skip ai-review]"
+    - "[automated]"
+
+# ==============================================================================
+# 调试与开发选项
+# ==============================================================================
+
+# dry_run = true 时，不实际调用模型，适合调试流水线结构。
+dry_run: false
+
+# 大 diff 强制走更大上下文窗口。
+big_diffs: false
+
+# 日志级别：
+# DEBUG / INFO / WARNING / ERROR / CRITICAL
+log_level: INFO
+
+# ==============================================================================
+# 推荐配置示例
+# ==============================================================================
+
+# 场景 1：更聚焦、成本更低的 review
+# include_mr_summary: false
+# max_files: 30
+# max_chars: 50000
+
+# 场景 2：严格排除噪音文件
+# exclude_patterns:
+#   - "*.lock"
+#   - "docs/**"
+#   - "dist/**"
+#   - "generated/**"
+
+# 场景 3：自建 GitLab + 企业证书
+# ssl_verify: true
+# ssl_cert_path: /etc/ssl/certs/company-ca.pem
+
+# 场景 4：只想测试 review 流程，不想真正调模型
+# dry_run: true
